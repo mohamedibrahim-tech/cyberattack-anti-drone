@@ -1,0 +1,7 @@
+time_sec,stage,event_type,details
+28.6,1. Threat Identification,ANOMALOUS_APPROACH_OBSERVED,"Inbound vector toward Restricted Core detected at dist=242.7m, V_close=11.1m/s."
+29.0,1. Threat Identification,HOSTILE_INTRUSION_CONFIRMED,Persistent unauthorized approach confirmed (confidence=0.69).
+29.0,2. Authorization & Safety Check,ENGAGEMENT_AUTHORIZED,Airspace clear of civilian corridor; altitude 57.1m safe for non-kinetic cyber effect.
+29.0,3. Countermeasure Selection,ACTIVATE_COMM_DOS,Target: C2 Wireless Telemetry & Command Link | Intended Effect: Degrade synthetic C2 link availability to trigger onboard Loiter / Return-to-Home failsafe.
+31.4,4. UAV Response Measurement,BEHAVIORAL_RESPONSE_CONFIRMED,"UAV mode=FAILSAFE_LOITER, e(k)=1.7m, V_close=9.5m/s."
+85.0,5. Mission Outcome Assessment,INTERRUPTED_FAILSAFE_ABORT,Unauthorized mission interrupted; UAV triggered failsafe loiter / return-to-home outside Core.

@@ -1,0 +1,7 @@
+time_sec,stage,event_type,details
+28.6,1. Threat Identification,ANOMALOUS_APPROACH_OBSERVED,"Inbound vector toward Restricted Core detected at dist=242.7m, V_close=11.1m/s."
+29.0,1. Threat Identification,HOSTILE_INTRUSION_CONFIRMED,Persistent unauthorized approach confirmed (confidence=0.69).
+29.0,2. Authorization & Safety Check,ENGAGEMENT_AUTHORIZED,Airspace clear of civilian corridor; altitude 57.1m safe for non-kinetic cyber effect.
+29.0,3. Countermeasure Selection,ACTIVATE_UNAUTH_COMMAND_UNPROTECTED,Target: Command Receiver & Flight Mode Dispatcher | Intended Effect: Transmit unauthenticated DIVERT_SAFE_ZONE command to test legacy C2 takeover.
+29.2,4. UAV Response Measurement,BEHAVIORAL_RESPONSE_CONFIRMED,"UAV mode=SAFE_DIVERT_LAND, e(k)=2.4m, V_close=10.1m/s."
+63.6,5. Mission Outcome Assessment,DIVERTED_TO_SAFE_ZONE,Unauthorized UAV safely diverted away from Restricted Core into Safe Containment Zone.

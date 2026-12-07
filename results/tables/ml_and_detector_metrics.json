@@ -1,0 +1,45 @@
+{
+  "split_sizes": {
+    "train": 144,
+    "validation": 48,
+    "test": 48
+  },
+  "selected_max_depth": 3,
+  "val_accuracy": 0.9792,
+  "val_f1": 0.9787,
+  "tn": 20,
+  "fp": 4,
+  "fn": 0,
+  "tp": 24,
+  "accuracy": 0.9167,
+  "precision": 0.8571,
+  "recall": 1.0,
+  "f1_score": 0.9231,
+  "false_positive_rate": 0.1667,
+  "feature_names": [
+    "Mean Core Distance (m)",
+    "Closing Speed (m/s)",
+    "Heading Alignment (cos)",
+    "Mean Altitude (m)",
+    "Speed Variability (m/s)",
+    "Mean Position Disagreement e(k)"
+  ],
+  "feature_importances": [
+    0.2269,
+    0.3127,
+    0.1053,
+    0.3039,
+    0.0238,
+    0.0274
+  ],
+  "rule_detector_stats": {
+    "n_hostile_trials": 30,
+    "n_benign_trials": 30,
+    "true_positives": 30,
+    "false_negatives": 0,
+    "false_positives": 0,
+    "true_negatives": 30,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.0
+  }
+}

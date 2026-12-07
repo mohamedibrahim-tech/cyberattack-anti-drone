@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Technical Report - Cyberattack-Based Anti-Drone 3D System (CCY4301)</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body {
+    font-family: 'Segoe UI', Georgia, serif;
+    color: #0f172a; line-height: 1.6; max-width: 920px; margin: 0 auto; padding: 28px 24px;
+    background: #ffffff;
+  }
+  .cover-box {
+    border: 2px solid #1e3a8a; border-radius: 10px; padding: 24px 28px; margin-bottom: 28px;
+    background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
+    text-align: center;
+  }
+  .uni { font-size: 15px; font-weight: 700; color: #1e3a8a; letter-spacing: 0.4px; text-transform: uppercase; }
+  .sub-uni { font-size: 13.5px; color: #334155; margin-top: 2px; }
+  h1 { font-size: 23px; color: #0f172a; margin: 14px 0 8px; line-height: 1.3; }
+  h2 { font-size: 18px; color: #1e3a8a; border-bottom: 2px solid #cbd5e1; padding-bottom: 5px; margin-top: 28px; }
+  h3 { font-size: 15px; color: #0f172a; margin-top: 18px; }
+  p, li { font-size: 13.5px; text-align: justify; }
+  .disclaimer {
+    background: #fefce8; border-left: 4px solid #ca8a04; padding: 10px 14px;
+    font-size: 12.5px; color: #713f12; margin: 16px 0; border-radius: 4px;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 12px; }
+  th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: center; }
+  th { background: #1e293b; color: #f8fafc; font-weight: 600; }
+  td:first-child { text-align: left; font-weight: 600; }
+  tr:nth-child(even) { background: #f8fafc; }
+  .fig-box { text-align: center; margin: 18px 0; page-break-inside: avoid; }
+  .fig-box img { max-width: 100%; border: 1px solid #e2e8f0; border-radius: 6px; }
+  .fig-cap { font-size: 11.5px; color: #475569; margin-top: 5px; font-style: italic; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .formula {
+    background: #f1f5f9; padding: 10px 16px; border-radius: 6px; text-align: center;
+    font-family: 'Cambria Math', 'Times New Roman', serif; font-size: 15px; margin: 12px 0;
+  }
+  code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  @media print {
+    body { padding: 0; max-width: 100%; }
+    .page-break { page-break-before: always; }
+  }
+</style>
+</head>
+<body>
+
+<div class="cover-box">
+  <div class="uni">Arab Academy for Science, Technology &amp; Maritime Transport (AASTMT)</div>
+  <div class="sub-uni">College of Computing and Information Technology — Smart Village</div>
+  <div class="sub-uni" style="margin-top:6px;"><b>Course:</b> Cyber Physical Systems Security (CCY4301) &nbsp;|&nbsp; <b>Lecturer:</b> Dr. Ashraf Samy</div>
+  <h1>Cyberattack-Based Anti-Drone System:<br/>3D Simulation of Cyberattacks Against Unauthorized UAVs and Assessment of Mission Disruption</h1>
+  <div style="font-size:12.5px;color:#1e293b;margin-top:12px;">
+    <b>Group Members (Replace Placeholders Before Printing to PDF):</b><br/>
+    1. [Student 1 Name - ID] &nbsp;|&nbsp; 2. [Student 2 Name - ID] &nbsp;|&nbsp; 3. [Student 3 Name - ID] &nbsp;|&nbsp; 4. [Student 4 Name - ID]<br/>
+    5. [Student 5 Name - ID] &nbsp;|&nbsp; 6. [Student 6 Name - ID] &nbsp;|&nbsp; 7. [Student 7 Name - ID] &nbsp;|&nbsp; 8. [Student 8 Name - ID]
+  </div>
+</div>
+
+<div class="disclaimer">
+  <b>Safety, Legal &amp; Academic Boundary Statement:</b> All activities, trajectories, communication channels, and cyberattack effects documented in this report are strictly confined to offline software simulation and synthetic datasets. No real UAV, GNSS signal, radio-frequency spectrum, third-party infrastructure, or aviation system was transmitted to or interfered with. All reported performance figures are explicitly labeled as <b>simulated measurements</b>.
+</div>
+
+<h2>1. Background and Project Goal</h2>
+<p>
+Small unmanned aerial vehicles (UAVs) operating without authorization near industrial energy plants pose severe espionage and physical disruption threats. Kinetic interception (e.g., projectiles or nets) risks uncontained debris falling onto sensitive infrastructure or nearby personnel. Unlike traditional studies that passively detect cyberattacks against a friendly drone, this project designs and evaluates a <b>defensive Cyberattack-Based Anti-Drone System</b> in a controlled 3D simulation, studying how synthetic perturbations to an unauthorized UAV's navigation, communication, telemetry freshness, and command channels can safely disrupt its mission.
+</p>
+
+<h2>2. The UAV as a 3D Cyber-Physical System (CPS)</h2>
+<p>
+In <b>Module 1 (<code>src/uav_simulator.py</code>)</b>, the target quadrotor is modeled across five coupled CPS layers in 3D East-North-Up (ENU) coordinates <b>p</b>(<i>k</i>) = [<i>x, y, z</i>]<sup>T</sup>:
+(1) <b>Sensing</b> (synthetic 3D GNSS, barometer, IMU); (2) <b>Navigation Estimation</b> (complementary 3D filter producing perceived state <b>p&#770;</b>(<i>k</i>)); (3) <b>Communication &amp; Authentication</b> (C2 link watchdog + optional <code>HMAC-SHA256</code> command verification); (4) <b>Guidance &amp; Contingency Control</b> (closed-loop waypoint tracker with <code>FAILSAFE_LOITER</code>, <code>RETURN_TO_HOME</code>, and <code>SAFE_DIVERT_LAND</code> modes); and (5) <b>3D Physical Actuation</b> (second-order dynamics with wind gusts, velocity/acceleration bounds, and roll/pitch/yaw tilt estimation).
+</p>
+
+<div class="fig-box">
+  <img src="diagrams/architecture_block_diagram.png" alt="System Architecture Block Diagram" />
+  <div class="fig-cap">Figure 1: Five-Module 3D Cyberattack-Based Anti-Drone CPS Architecture.</div>
+</div>
+
+<h2>3. Assumed 3D Restricted-Facility Scenario</h2>
+<p>
+An unauthorized UAV launches at (55, 60, 0) m, climbs to 50–58 m cruise altitude, and follows an ingress route toward the <b>Restricted Industrial Core</b> centered at (420, 420) m (radius 80 m, ceiling 120 m), attempting a 5.0 s overhead loiter above the Main Turbine Hall. Surrounding airspace includes an <b>Outer Surveillance Buffer</b> (radius 215 m), an unpopulated <b>Safe Containment &amp; Landing Pad</b> at (155, 445) m (radius 50 m), and a <b>Civilian Staff &amp; Highway Corridor</b> at (465, 175) m (radius 65 m) where diverting or crashing a drone is strictly prohibited.
+</p>
+
+<h2>4. Four Modeled Synthetic Cyberattack Scenarios</h2>
+<ul>
+  <li><b>Scenario 1 — GNSS/GPS Spoofing (Integrity):</b> Injects a smooth 14-second ramp offset [+265, &minus;25, 0] m into synthetic GNSS measurements. Because the UAV controller drives <b>p&#770;</b>(<i>k</i>) toward (420, 420, 48) m, its physical airframe steers smoothly North-West into the Safe Containment Zone (155, 445, 48) m without attitude instability.</li>
+  <li><b>Scenario 2 — Communication DoS / Jamming Effect (Availability):</b> Models 94% synthetic packet loss and &gt;1.85 s C2 link delay (zero RF emission). The UAV enters <code>FAILSAFE_LOITER</code> at 2.2 s and executes autonomous <code>RETURN_TO_HOME</code> at 5.0 s.</li>
+  <li><b>Scenario 3 — Telemetry Replay Attack (Freshness):</b> Injects a cyclical 25-frame historical telemetry buffer, inducing <code>STALE_DATA</code> perception and stalling forward waypoint progression outside the Core perimeter.</li>
+  <li><b>Scenario 4 — Unauthorized-Command Scenario (Authentication):</b> Injects unauthenticated <code>DIVERT_SAFE_ZONE</code> commands against both an <b>Unauthenticated Legacy UAV</b> (accepted &rarr; safe landing on Green Pad) and an <b>HMAC-SHA256 Hardened UAV</b> (rejected &rarr; unauthorized mission completes, proving cryptographic limits).</li>
+</ul>
+
+<div class="grid-2">
+  <div class="fig-box">
+    <img src="diagrams/flowchart_1_gps_spoofing.png" alt="GPS Spoofing Flowchart" />
+    <div class="fig-cap">Figure 2a: Scenario 1 — GNSS/GPS Spoofing Flowchart.</div>
+  </div>
+  <div class="fig-box">
+    <img src="diagrams/flowchart_2_comm_dos.png" alt="Comm DoS Flowchart" />
+    <div class="fig-cap">Figure 2b: Scenario 2 — Communication DoS Flowchart.</div>
+  </div>
+  <div class="fig-box">
+    <img src="diagrams/flowchart_3_replay_attack.png" alt="Replay Flowchart" />
+    <div class="fig-cap">Figure 2c: Scenario 3 — Telemetry Replay Flowchart.</div>
+  </div>
+  <div class="fig-box">
+    <img src="diagrams/flowchart_4_unauthorized_command.png" alt="Unauthorized Command Flowchart" />
+    <div class="fig-cap">Figure 2d: Scenario 4 — Unauthorized Command Flowchart.</div>
+  </div>
+</div>
+
+<h2>5. Monitoring Consistency Metric e(k) and Decision Workflow</h2>
+<p>
+<b>Module 2 (<code>src/monitoring_module.py</code>)</b> compares reported UAV telemetry against an independent 3D reference radar track using Euclidean position disagreement:
+</p>
+<div class="formula">
+  <i>e</i>(<i>k</i>) = || <b>p</b><sub>reported</sub>(<i>k</i>) &minus; <b>p</b><sub>reference</sub>(<i>k</i>) ||<sub>2</sub>
+</div>
+<p>
+Large values (<i>e</i>(<i>k</i>) &gt; 8.0 m) indicate navigation/telemetry inconsistency rather than proof of a specific attack. <b>Module 4 (<code>src/decision_module.py</code>)</b> enforces a six-stage workflow: <i>Threat Identification (3-frame confirmation) &rarr; Pre-Intervention 3D Safety &amp; Civilian Corridor Check &rarr; Countermeasure Selection &rarr; Response Measurement &rarr; Mission Assessment &rarr; Audit Event Log</i>.
+</p>
+
+<h2>6. Quantitative Simulated Results (Single Case Study &amp; Monte Carlo Benchmark)</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Scenario (N = 30 Simulated Trials Each)</th>
+      <th>Mission Completion (%)</th>
+      <th>Mission Disruption (%)</th>
+      <th>Mean Decision Delay (s)</th>
+      <th>Mean 3D Deviation (m)</th>
+      <th>Mean Max e(k) (m)</th>
+      <th>Safe Outcome (%)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Baseline (No Counter-Action)</td><td>100.0%</td><td>0.0%</td><td>0.40</td><td>0.00</td><td>4.19</td><td>100.0%</td></tr>
+    <tr><td>1. GNSS/GPS Spoofing (Safe Diversion)</td><td>0.0%</td><td>100.0%</td><td>0.40</td><td>94.13</td><td>269.87</td><td>100.0%</td></tr>
+    <tr><td>2. Communication DoS / Jamming Effect</td><td>0.0%</td><td>100.0%</td><td>0.40</td><td>85.05</td><td>4.00</td><td>100.0%</td></tr>
+    <tr><td>3. Telemetry Replay Attack</td><td>0.0%</td><td>100.0%</td><td>0.40</td><td>61.10</td><td>70.59</td><td>100.0%</td></tr>
+    <tr><td>4A. Unauthorized Command (Legacy UAV)</td><td>0.0%</td><td>100.0%</td><td>0.40</td><td>70.09</td><td>4.02</td><td>100.0%</td></tr>
+    <tr><td>4B. Unauthorized Command (HMAC-Hardened)</td><td>100.0%</td><td>0.0%</td><td>0.40</td><td>0.00</td><td>4.19</td><td>100.0%</td></tr>
+  </tbody>
+</table>
+
+<div class="fig-box">
+  <img src="../results/figures/fig1_3d_trajectories_comparison.png" alt="3D Trajectories Comparison" />
+  <div class="fig-cap">Figure 3: Simulated 3D Airspace &amp; Horizontal Plan Trajectories (Matched Seed = 42).</div>
+</div>
+
+<div class="fig-box">
+  <img src="../results/figures/fig2_altitude_ek_and_progress.png" alt="Telemetry and e(k)" />
+  <div class="fig-cap">Figure 4: Simulated 3D Altitude Profile, Position Disagreement e(k), and Mission Progress.</div>
+</div>
+
+<div class="fig-box">
+  <img src="../results/figures/fig3_event_timelines.png" alt="Event Timelines" />
+  <div class="fig-cap">Figure 5: Simulated Timeline from Threat Observation to Decision and Final Outcome.</div>
+</div>
+
+<div class="fig-box">
+  <img src="../results/figures/fig4_monte_carlo_comparison.png" alt="Monte Carlo Metrics" />
+  <div class="fig-cap">Figure 6: Multi-Trial Monte Carlo Evaluation Across 180 Hostile Trials (30 per Scenario).</div>
+</div>
+
+<h2>7. Supervised Machine Learning Threat Classifier Evaluation</h2>
+<p>
+An optional <code>RandomForestClassifier</code> was trained on 144 synthetic flights (60%), tuned on 48 validation flights (20%), and evaluated on 48 unseen test flights (20%). On the held-out test set, it achieved <b>Accuracy = 91.67%</b>, <b>Precision = 85.71%</b>, <b>Recall = 100.0%</b>, <b>F1-Score = 92.31%</b>, and <b>FPR = 16.67%</b> (<code>TP=24, TN=20, FP=4, FN=0</code>), demonstrating high recall while underscoring the value of our deterministic pre-intervention safety gate. Meanwhile, the 3-frame kinematic rule-based detector achieved 0.0% FPR and 0.0% FNR across 30 hostile and 30 benign commuter flights.
+</p>
+
+<div class="fig-box">
+  <img src="../results/figures/fig5_ml_classifier_evaluation.png" alt="ML Classifier Confusion Matrix" />
+  <div class="fig-cap">Figure 7: Random Forest Classifier Confusion Matrix &amp; Feature Importance on Held-Out Test Data.</div>
+</div>
+
+<h2>8. Limitations, Unintended Risks, and Safety Discussion</h2>
+<p>
+While calibrated GNSS spoofing, C2 DoS, replay, and legacy command diversion disrupted 100% of unhardened missions safely in simulation, three critical limitations remain: (1) <b>cryptographic authentication (<code>HMAC-SHA256</code>)</b> completely blocks unauthenticated command injection (0% disruption in Scenario 4B); (2) <b>visual-inertial autonomous drones</b> that operate without GNSS or C2 links can resist external cyber effects; and (3) <b>uncalibrated step-change spoofing</b> could destabilize attitude control or push a drone toward civilian areas—a risk actively prevented in our design via a 14-second smooth spoofing ramp and an automated Civilian Corridor exclusion gate.
+</p>
+
+</body>
+</html>

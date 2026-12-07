@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Presentation Deck - Cyberattack-Based Anti-Drone 3D System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: #0f172a; color: #f8fafc; overflow: hidden; }
+  .slide {
+    display: none; width: 100vw; height: 100vh; padding: 48px 64px 72px;
+    flex-direction: column; justify-content: flex-start;
+    background: radial-gradient(circle at top right, #1e293b 0%, #0b1120 100%);
+  }
+  .slide.active { display: flex; }
+  .kicker { color: #38bdf8; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  h1 { font-size: 40px; line-height: 1.2; margin-bottom: 18px; color: #ffffff; }
+  h2 { font-size: 30px; margin-bottom: 18px; color: #f1f5f9; border-bottom: 2px solid #334155; padding-bottom: 10px; }
+  p, li { font-size: 19px; line-height: 1.55; color: #cbd5e1; margin-bottom: 10px; }
+  ul { padding-left: 26px; }
+  .two-col { display: grid; grid-template-columns: 1.05fr 1fr; gap: 28px; align-items: center; flex: 1; }
+  .card { background: rgba(30, 41, 59, 0.72); border: 1px solid #334155; border-radius: 12px; padding: 18px 22px; }
+  img { max-width: 100%; max-height: 58vh; border-radius: 10px; border: 1px solid #475569; background: #fff; object-fit: contain; margin: 0 auto; display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 8px; }
+  th, td { border: 1px solid #334155; padding: 9px 10px; text-align: center; }
+  th { background: #0284c7; color: #fff; }
+  td:first-child { text-align: left; font-weight: 600; color: #f8fafc; }
+  .nav-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 52px;
+    background: rgba(15, 23, 42, 0.92); border-top: 1px solid #1e293b;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 28px; font-size: 14px;
+  }
+  button {
+    background: #1e293b; color: #f8fafc; border: 1px solid #475569;
+    padding: 6px 16px; border-radius: 6px; cursor: pointer; font-size: 14px;
+  }
+  button:hover { background: #334155; }
+  .highlight { color: #4ade80; font-weight: 700; }
+  .warn { color: #f87171; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- Slide 1 -->
+<div class="slide active" style="justify-content:center;text-align:center;">
+  <div class="kicker">AASTMT Smart Village &bull; Course CCY4301 &bull; Lecturer: Dr. Ashraf Samy</div>
+  <h1>Cyberattack-Based Anti-Drone System</h1>
+  <p style="font-size:23px;color:#94a3b8;max-width:900px;margin:0 auto 28px;">
+    3D Simulation of Cyberattacks Against Unauthorized UAVs and Quantitative Assessment of Mission Disruption &amp; Physical Safety
+  </p>
+  <div class="card" style="max-width:860px;margin:0 auto;text-align:left;font-size:16px;">
+    <b style="color:#38bdf8;">8-Student Project Team (Replace Names Before Presenting):</b><br/>
+    [1. Student 1] &bull; [2. Student 2] &bull; [3. Student 3] &bull; [4. Student 4] &bull;
+    [5. Student 5] &bull; [6. Student 6] &bull; [7. Student 7] &bull; [8. Student 8]
+  </div>
+</div>
+
+<!-- Slide 2 -->
+<div class="slide">
+  <div class="kicker">Speaker 1 &bull; Concept &amp; CPS Architecture</div>
+  <h2>Defensive Anti-Drone Concept &amp; 3D UAV CPS Architecture</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><b>Core Paradigm:</b> Evaluates <i>authorized, non-kinetic synthetic cyber actions</i> against an <b>unauthorized intruding UAV</b> rather than passive friendly-UAV defense.</li>
+        <li><b>5 Modeled 3D CPS Layers:</b> Sensing (GNSS/Baro/IMU) &rarr; Navigation Filter <b>p&#770;</b>(<i>k</i>) &rarr; C2 Link &amp; HMAC Verifier &rarr; Waypoint/Failsafe Control &rarr; 6-DoF 3D Plant.</li>
+        <li><b>100% Offline Simulation:</b> Zero RF emission, zero hardware spoofing/jamming.</li>
+      </ul>
+    </div>
+    <div><img src="diagrams/architecture_block_diagram.png" alt="Architecture" /></div>
+  </div>
+</div>
+
+<!-- Slide 3 -->
+<div class="slide">
+  <div class="kicker">Speaker 2 &bull; Scenario &amp; Monitoring Module</div>
+  <h2>3D Protected Industrial Facility &amp; Monitoring e(k)</h2>
+  <div class="two-col">
+    <div class="card">
+      <ul>
+        <li><b style="color:#f87171;">Restricted Industrial Core:</b> (420, 420) m, R = 80 m, H = 120 m.</li>
+        <li><b style="color:#fbbf24;">Outer Surveillance Buffer:</b> R = 215 m early-warning radar perimeter.</li>
+        <li><b style="color:#4ade80;">Safe Containment Pad:</b> (155, 445) m, R = 50 m open recovery field.</li>
+        <li><b style="color:#c084fc;">Civilian Staff Corridor:</b> (465, 175) m, R = 65 m strict no-harm zone.</li>
+        <li><b>Disagreement Metric:</b> <code>e(k) = || p_reported(k) - p_reference(k) ||</code> flags inconsistency (&gt;8 m).</li>
+      </ul>
+    </div>
+    <div><img src="../results/figures/fig1_3d_trajectories_comparison.png" alt="3D Airspace" /></div>
+  </div>
+</div>
+
+<!-- Slide 4 -->
+<div class="slide">
+  <div class="kicker">Speaker 3 &bull; Cyberattack Scenarios 1 &amp; 2</div>
+  <h2>GNSS/GPS Spoofing (Integrity) &amp; Comm DoS (Availability)</h2>
+  <div class="two-col">
+    <div class="card">
+      <h3 style="color:#fb923c;margin-bottom:8px;">1. GNSS/GPS Spoofing</h3>
+      <p style="font-size:17px;">Smooth 14s ramp bias [+265, &minus;25, 0] m shifts perceived position toward Core, causing closed-loop guidance to steer physically into the <span class="highlight">Safe Containment Zone</span> (100% disruption, 0 crashes).</p>
+      <hr style="border-color:#334155;margin:12px 0;" />
+      <h3 style="color:#f87171;margin-bottom:8px;">2. Communication DoS / Jamming Effect</h3>
+      <p style="font-size:17px;">94% synthetic packet loss + &gt;1.85s latency triggers <code>FAILSAFE_LOITER</code> (2.2s) &rarr; <code>RETURN_TO_HOME</code> (5.0s), safely returning UAV to launch pad.</p>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <img src="diagrams/flowchart_1_gps_spoofing.png" alt="Flowchart 1" />
+      <img src="diagrams/flowchart_2_comm_dos.png" alt="Flowchart 2" />
+    </div>
+  </div>
+</div>
+
+<!-- Slide 5 -->
+<div class="slide">
+  <div class="kicker">Speaker 4 &bull; Cyberattack Scenarios 3 &amp; 4</div>
+  <h2>Telemetry Replay &amp; Unauthorized Command (Legacy vs. HMAC)</h2>
+  <div class="two-col">
+    <div class="card">
+      <h3 style="color:#c084fc;margin-bottom:8px;">3. Telemetry Replay Attack (Freshness)</h3>
+      <p style="font-size:17px;">Replays 25 historical frames; freezes perceived progress (<code>STALE_DATA</code>) and stalls UAV 222.9 m outside Core until window expiration.</p>
+      <hr style="border-color:#334155;margin:12px 0;" />
+      <h3 style="color:#38bdf8;margin-bottom:8px;">4. Unauthorized Command (Authentication)</h3>
+      <p style="font-size:17px;">
+        &bull; <b>Mode 4A (Legacy Unauthenticated):</b> <code>ACCEPTED_UNAUTH</code> &rarr; lands on Safe Pad (<span class="highlight">100% Disrupted</span>).<br/>
+        &bull; <b>Mode 4B (HMAC-SHA256 Hardened):</b> <code>REJECTED_HMAC_FAIL</code> &rarr; <span class="warn">0% Disrupted</span> (proves cryptographic limit!).
+      </p>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <img src="diagrams/flowchart_3_replay_attack.png" alt="Flowchart 3" />
+      <img src="diagrams/flowchart_4_unauthorized_command.png" alt="Flowchart 4" />
+    </div>
+  </div>
+</div>
+
+<!-- Slide 6 -->
+<div class="slide">
+  <div class="kicker">Speaker 5 &amp; Speaker 8 &bull; Decision Workflow &amp; Live 3D Demo</div>
+  <h2>6-Stage Safety-Gated Decision Pipeline &amp; Live 3D Demo</h2>
+  <div class="two-col">
+    <div class="card">
+      <ol style="padding-left:22px;font-size:18px;line-height:1.7;">
+        <li><b>Threat Identification:</b> 3-frame closing vector confirmation (0.40s decision delay).</li>
+        <li><b>Authorization &amp; 3D Safety Check:</b> Verifies clear of Civilian Corridor &amp; altitude in [8m, 115m].</li>
+        <li><b>Countermeasure Selection:</b> Preapproved effect or No-Action Baseline.</li>
+        <li><b>UAV Response Measurement:</b> Tracks mode, <i>e(k)</i>, and HMAC audit events.</li>
+        <li><b>Mission Assessment &amp; Event Log:</b> Exports reproducible CSV audit trail.</li>
+      </ol>
+      <p style="margin-top:12px;color:#38bdf8;font-weight:700;">&rarr; Switch now to Live 3D Streamlit Demo (<code>streamlit run app.py</code>)</p>
+    </div>
+    <div><img src="../results/figures/fig3_event_timelines.png" alt="Timelines" /></div>
+  </div>
+</div>
+
+<!-- Slide 7 -->
+<div class="slide">
+  <div class="kicker">Speaker 6 &bull; Quantitative Monte Carlo Evaluation</div>
+  <h2>Multi-Trial Benchmark Results (210 Simulated 3D Flights)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Scenario (N = 30 Trials / Scenario)</th>
+        <th>Mission Completion</th>
+        <th>Mission Disruption</th>
+        <th>Decision Delay</th>
+        <th>Mean 3D Deviation</th>
+        <th>Max e(k)</th>
+        <th>3D Safe Rate</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Baseline (No Counter-Action)</td><td class="warn">100.0%</td><td>0.0%</td><td>0.40 s</td><td>0.00 m</td><td>4.19 m</td><td>100.0%</td></tr>
+      <tr><td>1. GNSS/GPS Spoofing</td><td>0.0%</td><td class="highlight">100.0%</td><td>0.40 s</td><td>94.13 m</td><td>269.87 m</td><td class="highlight">100.0%</td></tr>
+      <tr><td>2. Communication DoS / Jamming</td><td>0.0%</td><td class="highlight">100.0%</td><td>0.40 s</td><td>85.05 m</td><td>4.00 m</td><td class="highlight">100.0%</td></tr>
+      <tr><td>3. Telemetry Replay Attack</td><td>0.0%</td><td class="highlight">100.0%</td><td>0.40 s</td><td>61.10 m</td><td>70.59 m</td><td class="highlight">100.0%</td></tr>
+      <tr><td>4A. Unauth Command (Legacy)</td><td>0.0%</td><td class="highlight">100.0%</td><td>0.40 s</td><td>70.09 m</td><td>4.02 m</td><td class="highlight">100.0%</td></tr>
+      <tr><td>4B. Unauth Command (HMAC-Hardened)</td><td class="warn">100.0%</td><td class="warn">0.0%</td><td>0.40 s</td><td>0.00 m</td><td>4.19 m</td><td>100.0%</td></tr>
+    </tbody>
+  </table>
+  <div style="margin-top:16px;"><img src="../results/figures/fig4_monte_carlo_comparison.png" style="max-height:33vh;" alt="Monte Carlo" /></div>
+</div>
+
+<!-- Slide 8 -->
+<div class="slide">
+  <div class="kicker">Speaker 7 &bull; Optional AI / Machine Learning Enhancement</div>
+  <h2>Supervised Random Forest Threat Classifier (60 / 20 / 20 Split)</h2>
+  <div class="two-col">
+    <div class="card">
+      <ul>
+        <li><b>Strict Flight-Level Partitioning:</b> 144 Train / 48 Validation / 48 Unseen Test flights.</li>
+        <li><b>Held-Out Test Metrics:</b>
+          <ul>
+            <li><b>Recall:</b> <span class="highlight">100.0%</span> (TP=24, FN=0)</li>
+            <li><b>Accuracy:</b> 91.67% &nbsp;|&nbsp; <b>F1-Score:</b> 92.31%</li>
+            <li><b>Precision:</b> 85.71% &nbsp;|&nbsp; <b>FPR:</b> 16.67% (TN=20, FP=4)</li>
+          </ul>
+        </li>
+        <li><b>Key Takeaway:</b> High recall catches every threat early, while our deterministic 3D Safety &amp; Perimeter Gate prevents false-alarm collateral risk.</li>
+      </ul>
+    </div>
+    <div><img src="../results/figures/fig5_ml_classifier_evaluation.png" alt="ML Evaluation" /></div>
+  </div>
+</div>
+
+<!-- Slide 9 -->
+<div class="slide">
+  <div class="kicker">Speaker 1 / 8 &bull; Limitations, Safety &amp; Conclusion</div>
+  <h2>Limitations, Unintended Risk Mitigation &amp; Conclusion</h2>
+  <div class="two-col">
+    <div class="card">
+      <h3 style="color:#fbbf24;margin-bottom:8px;">Limitations Identified</h3>
+      <ul>
+        <li><b>Cryptographic Auth (HMAC-SHA256):</b> Completely neutralizes unauthenticated C2 command injection (0% disruption).</li>
+        <li><b>Autonomous VIO/INS Drones:</b> Reduced reliance on external GNSS or C2 links limits single-channel cyber effects.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="color:#4ade80;margin-bottom:8px;">Responsible Safety Design</h3>
+      <ul>
+        <li><b>Smooth 14s Spoofing Ramp:</b> Prevents abrupt tilt instability or mid-air loss of control.</li>
+        <li><b>Civilian Corridor Gate:</b> Blocks engagement over populated zones.</li>
+        <li><b>Strict Legal Compliance:</b> 100% offline synthetic software simulation.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="nav-bar">
+  <div>CCY4301 — Cyberattack-Based Anti-Drone 3D Simulation</div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <button onclick="move(-1)">&larr; Prev</button>
+    <span id="counter">1 / 9</span>
+    <button onclick="move(1)">Next &rarr;</button>
+  </div>
+</div>
+
+<script>
+let idx = 0;
+const slides = document.querySelectorAll('.slide');
+const counter = document.getElementById('counter');
+function show(n) {
+  slides[idx].classList.remove('active');
+  idx = (n + slides.length) % slides.length;
+  slides[idx].classList.add('active');
+  counter.textContent = (idx + 1) + ' / ' + slides.length;
+}
+function move(d) { show(idx + d); }
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') move(1);
+  if (e.key === 'ArrowLeft') move(-1);
+});
+</script>
+</body>
+</html>
