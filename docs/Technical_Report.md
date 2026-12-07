@@ -4,7 +4,7 @@
 **Lecturer:** Dr. Ashraf Samy  
 **Institution:** Arab Academy for Science, Technology & Maritime Transport (AASTMT) — College of Computing and Information Technology, Smart Village  
 **Project Format:** Group Project (8 Students)  
-**Team Members:** `[Student 1 Name & ID]` | `[Student 2 Name & ID]` | `[Student 3 Name & ID]` | `[Student 4 Name & ID]` | `[Student 5 Name & ID]` | `[Student 6 Name & ID]` | `[Student 7 Name & ID]` | `[Student 8 Name & ID]`
+**Team Members:** Mohamed Ibrahim Abdel-Samee (`231017996`) | Amr Ahmed Nady (`231017908`) | Ahmed Ayman Abdel-Aziz (`231027592`) | Mohamed Emad Al-Deen (`231027556`) | Jana Amir Kamal (`231007567`) | `[Member 6 Name]` (`[ID 6]`) | `[Member 7 Name]` (`[ID 7]`) | `[Member 8 Name]` (`[ID 8]`)
 
 ---
 

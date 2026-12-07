@@ -27,7 +27,7 @@
 ### Slide 1 — Title Slide
 * **Title:** Cyberattack-Based Anti-Drone System: 3D Simulation of Cyberattacks Against Unauthorized UAVs and Assessment of Mission Disruption
 * **Subtitle:** Course `CCY4301` — Cyber Physical Systems Security | Lecturer: Dr. Ashraf Samy | AASTMT Smart Village
-* **Team:** `[List All 8 Student Names & IDs]`
+* **Team:** Mohamed Ibrahim Abdel-Samee (`231017996`), Amr Ahmed Nady (`231017908`), Ahmed Ayman Abdel-Aziz (`231027592`), Mohamed Emad Al-Deen (`231027556`), Jana Amir Kamal (`231007567`), `[Member 6 Name] ([ID 6])`, `[Member 7 Name] ([ID 7])`, `[Member 8 Name] ([ID 8])`
 
 ### Slide 2 — Defensive Concept & The UAV as a 3D Cyber-Physical System
 * **Core Shift:** Rather than passively detecting attacks on a friendly drone, we evaluate **authorized, non-kinetic synthetic cyber effects** to neutralize an **unauthorized intruding UAV** without kinetic debris or unsafe crashes.
