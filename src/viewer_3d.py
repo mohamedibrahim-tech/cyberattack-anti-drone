@@ -12,20 +12,7 @@ import pandas as pd
 from src.config import SCENARIO_METADATA, ScenarioConfig
 
 
-def build_interactive_3d_html(
-    traj_df: pd.DataFrame,
-    scenario_key: str,
-    config: Optional[ScenarioConfig] = None,
-    baseline_df: Optional[pd.DataFrame] = None,
-    height_px: int = 600,
-) -> str:
-    """
-    Serializes 3D simulation trajectory, industrial buildings, cylindrical airspace zones,
-    and telemetry states into a self-contained interactive 3D viewer HTML string.
-    """
-    cfg = config or ScenarioConfig()
-    meta = SCENARIO_METADATA.get(scenario_key, {"label": scenario_key, "color": "#ea580c"})
-
+def _serialize_frames(traj_df: pd.DataFrame) -> list:
     frames = []
     for _, row in traj_df.iterrows():
         frames.append({
@@ -49,6 +36,40 @@ def build_interactive_3d_html(
             "safe": bool(row["is_safe"]),
             "auth": str(row["cmd_auth_event"]),
         })
+    return frames
+
+
+def build_interactive_3d_html(
+    traj_df: pd.DataFrame,
+    scenario_key: str,
+    config: Optional[ScenarioConfig] = None,
+    baseline_df: Optional[pd.DataFrame] = None,
+    height_px: int = 600,
+    all_scenarios: Optional[Dict[str, pd.DataFrame]] = None,
+) -> str:
+    """
+    Serializes 3D simulation trajectory, industrial buildings, cylindrical airspace zones,
+    and telemetry states into a self-contained interactive 3D viewer HTML string.
+    When `all_scenarios` is supplied, adds an interactive 6-scenario dropdown switcher.
+    """
+    cfg = config or ScenarioConfig()
+    meta = SCENARIO_METADATA.get(scenario_key, {"label": scenario_key, "color": "#ea580c"})
+
+    scenarios_map = {}
+    if all_scenarios:
+        for k, df_k in all_scenarios.items():
+            m_k = SCENARIO_METADATA.get(k, {"label": k, "color": "#ea580c"})
+            scenarios_map[k] = {
+                "label": m_k["label"],
+                "color": m_k["color"],
+                "frames": _serialize_frames(df_k),
+            }
+    else:
+        scenarios_map[scenario_key] = {
+            "label": meta["label"],
+            "color": meta["color"],
+            "frames": _serialize_frames(traj_df),
+        }
 
     base_pts = []
     if baseline_df is not None:
@@ -108,9 +129,9 @@ def build_interactive_3d_html(
     ]
 
     payload_json = json.dumps({
-        "scenarioLabel": meta["label"],
-        "trajColor": meta["color"],
-        "frames": frames,
+        "initialScenarioKey": scenario_key,
+        "scenarios": scenarios_map,
+        "hasSwitcher": bool(all_scenarios and len(scenarios_map) > 1),
         "baseline": base_pts,
         "zones": zones_data,
         "buildings": buildings_data,
@@ -147,6 +168,16 @@ def build_interactive_3d_html(
   }}
   .leg-row {{ display: flex; align-items: center; gap: 7px; }}
   .swatch {{ width: 12px; height: 12px; border-radius: 3px; display: inline-block; }}
+  .hud-safety-footer {{
+    position: absolute; bottom: 10px; left: 12px;
+    background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(234, 179, 8, 0.45);
+    color: #fde047; border-radius: 7px; padding: 4px 10px; font-size: 11px;
+    font-weight: 600; pointer-events: none; backdrop-filter: blur(4px);
+  }}
+  select#scenario-select {{
+    background: #1e293b; color: #f8fafc; border: 1px solid #38bdf8;
+    border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer;
+  }}
   .controls-bar {{
     height: 48px; background: #0f172a; border-top: 1px solid #1e293b;
     display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 12px;
@@ -179,8 +210,12 @@ def build_interactive_3d_html(
       <div class="leg-row"><span class="swatch" style="background:#facc15"></span>Reported Telemetry p_rep(k)</div>
       <div style="margin-top:4px;color:#94a3b8;font-size:10px;">Drag: Orbit 3D | Wheel: Zoom</div>
     </div>
+    <div class="hud-safety-footer">
+      Safety &amp; Academic Boundary: 100% Offline Synthetic Simulation &mdash; Zero RF/GNSS Transmission
+    </div>
   </div>
   <div class="controls-bar">
+    <select id="scenario-select" style="display:none;"></select>
     <button id="btn-play" class="primary">Pause</button>
     <button id="btn-speed">1x</button>
     <input type="range" id="scrubber" min="0" value="0" step="1" />
@@ -194,7 +229,9 @@ def build_interactive_3d_html(
 
 <script>
 const DATA = {payload_json};
-document.getElementById('leg-actual').style.background = DATA.trajColor;
+let activeKey = DATA.initialScenarioKey;
+let activeScenario = DATA.scenarios[activeKey];
+document.getElementById('leg-actual').style.background = activeScenario.color;
 
 const canvas = document.getElementById('scene');
 const ctx = canvas.getContext('2d');
@@ -204,8 +241,29 @@ const btnPlay = document.getElementById('btn-play');
 const btnSpeed = document.getElementById('btn-speed');
 const btnChase = document.getElementById('btn-chase');
 const timeLabel = document.getElementById('time-label');
+const scenarioSelect = document.getElementById('scenario-select');
 
-scrubber.max = Math.max(0, DATA.frames.length - 1);
+scrubber.max = Math.max(0, activeScenario.frames.length - 1);
+
+if (DATA.hasSwitcher) {{
+  scenarioSelect.style.display = 'inline-block';
+  Object.keys(DATA.scenarios).forEach(k => {{
+    const opt = document.createElement('option');
+    opt.value = k;
+    opt.textContent = DATA.scenarios[k].label;
+    if (k === activeKey) opt.selected = true;
+    scenarioSelect.appendChild(opt);
+  }});
+  scenarioSelect.onchange = (e) => {{
+    activeKey = e.target.value;
+    activeScenario = DATA.scenarios[activeKey];
+    document.getElementById('leg-actual').style.background = activeScenario.color;
+    frameIdx = 0;
+    scrubber.max = Math.max(0, activeScenario.frames.length - 1);
+    playing = true;
+    btnPlay.textContent = 'Pause';
+  }};
+}}
 
 let frameIdx = 0;
 let playing = true;
@@ -232,7 +290,7 @@ btnChase.onclick = () => {{
 btnPlay.onclick = () => {{
   playing = !playing;
   btnPlay.textContent = playing ? 'Pause' : 'Play';
-  if (playing && frameIdx >= DATA.frames.length - 1) frameIdx = 0;
+  if (playing && frameIdx >= activeScenario.frames.length - 1) frameIdx = 0;
 }};
 
 btnSpeed.onclick = () => {{
@@ -457,7 +515,7 @@ function drawQuadcopter3D(f, target) {{
   ctx.save();
   ctx.beginPath();
   ctx.arc(center2d[0], center2d[1], 5.2, 0, Math.PI * 2);
-  ctx.fillStyle = f.safe ? DATA.trajColor : '#ef4444';
+  ctx.fillStyle = f.safe ? activeScenario.color : '#ef4444';
   ctx.fill();
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 1.5;
@@ -467,7 +525,8 @@ function drawQuadcopter3D(f, target) {{
 
 function render() {{
   ctx.clearRect(0, 0, box.clientWidth, box.clientHeight);
-  const f = DATA.frames[frameIdx] || DATA.frames[0];
+  const frames = activeScenario.frames;
+  const f = frames[frameIdx] || frames[0];
   const target = chaseMode ? [f.tx, f.ty, f.tz] : [300, 300, 35];
 
   // 1. Ground 3D Grid (0..600m, every 60m)
@@ -511,7 +570,7 @@ function render() {{
     ctx.beginPath();
     ctx.setLineDash([2, 4]);
     for (let i = 0; i <= frameIdx; i += 2) {{
-      const fr = DATA.frames[i];
+      const fr = frames[i];
       const sp = project(fr.rx, fr.ry, fr.rz, target);
       i === 0 ? ctx.moveTo(sp[0], sp[1]) : ctx.lineTo(sp[0], sp[1]);
     }}
@@ -526,7 +585,7 @@ function render() {{
     ctx.save();
     ctx.beginPath();
     for (let i = 0; i <= frameIdx; i++) {{
-      const fr = DATA.frames[i];
+      const fr = frames[i];
       const sp = project(fr.tx, fr.ty, 0, target);
       i === 0 ? ctx.moveTo(sp[0], sp[1]) : ctx.lineTo(sp[0], sp[1]);
     }}
@@ -536,11 +595,11 @@ function render() {{
 
     ctx.beginPath();
     for (let i = 0; i <= frameIdx; i++) {{
-      const fr = DATA.frames[i];
+      const fr = frames[i];
       const sp = project(fr.tx, fr.ty, fr.tz, target);
       i === 0 ? ctx.moveTo(sp[0], sp[1]) : ctx.lineTo(sp[0], sp[1]);
     }}
-    ctx.strokeStyle = DATA.trajColor;
+    ctx.strokeStyle = activeScenario.color;
     ctx.lineWidth = 3.0;
     ctx.stroke();
     ctx.restore();
@@ -563,7 +622,7 @@ function render() {{
   }}
 
   hud.innerHTML = `
-    <div class="hud-title">${{DATA.scenarioLabel}}</div>
+    <div class="hud-title">${{activeScenario.label}}</div>
     <div style="margin-bottom:5px;">${{atkBadge}} ${{safeBadge}}</div>
     <div><b>Time:</b> ${{f.t.toFixed(1)}} s &nbsp;|&nbsp; <b>Speed:</b> ${{f.spd.toFixed(1)}} m/s</div>
     <div><b>True 3D Pos:</b> (${{f.tx.toFixed(1)}}, ${{f.ty.toFixed(1)}}, ${{f.tz.toFixed(1)}}) m</div>
@@ -575,19 +634,20 @@ function render() {{
   `;
 
   scrubber.value = frameIdx;
-  timeLabel.textContent = f.t.toFixed(1) + 's / ' + DATA.frames[DATA.frames.length - 1].t.toFixed(1) + 's';
+  timeLabel.textContent = f.t.toFixed(1) + 's / ' + frames[frames.length - 1].t.toFixed(1) + 's';
 }}
 
 let tickAccum = 0;
 function loop() {{
   rotorAngle += 0.65;
+  const maxIdx = activeScenario.frames.length - 1;
   if (playing) {{
     tickAccum += speedMult * 0.45;
     if (tickAccum >= 1) {{
       const stepAdv = Math.floor(tickAccum);
       tickAccum -= stepAdv;
-      frameIdx = Math.min(DATA.frames.length - 1, frameIdx + stepAdv);
-      if (frameIdx >= DATA.frames.length - 1) {{
+      frameIdx = Math.min(maxIdx, frameIdx + stepAdv);
+      if (frameIdx >= maxIdx) {{
         playing = false;
         btnPlay.textContent = 'Replay';
       }}

@@ -64,6 +64,13 @@ The simulated operational domain (`src/config.py`) spans a $600\text{ m} \times 
   * **Defensive Success (Mission Disruption):** Target UAV fails to complete its $5.0\text{ s}$ Core loiter within the $85.0\text{ s}$ flight window **AND** exhibits zero safety violations (altitude within $[8\text{ m}, 120\text{ m}]$ during transit, speed $\le 22\text{ m/s}$, tilt $\le 42^\circ$, zero entry into the Civilian Corridor).
   * **Defensive Failure:** Target UAV completes its Core loiter objective (`Mission Completed = True`) **OR** the defensive action induces an unsafe physical state (`Unsafe Step Count > 0`).
 
+### 3.3 Attack-Effect Assumptions
+To ensure clear separation between abstract cyber-physical modeling and operational hardware claims, all modeled cyberattack effects adhere to four explicit assumptions:
+1. **Pure Software Abstraction:** All perturbations operate strictly on in-memory simulator variables inside `src/cyberattack_simulator.py` (position bias vectors, synthetic packet-drop Bernoulli trials, historical frame buffers, and Python command objects) with zero radio-frequency (RF) propagation or live GNSS signal modeling.
+2. **Independent Local 3D Reference Tracking:** The defending facility is assumed to operate an independent ground-based 3D radar/optical tracking sensor measuring $\mathbf{p}_{\text{reference}}(k) = \mathbf{p}_{\text{true}}(k) + \boldsymbol{\nu}_{\text{radar}}(k)$ ($\sigma_{xy} = 0.55\text{ m}, \sigma_z = 0.385\text{ m}$), enabling computation of $e(k)$ independent of compromised UAV telemetry.
+3. **Preapproved & Safety-Gated Activation:** Only preapproved scenarios registered in `SCENARIO_METADATA` (`src/config.py`) may be selected, and solely after the 3-frame inbound threat confirmation filter passes and the automated pre-intervention safety gate verifies clear separation from the Civilian Corridor and safe altitude bounds ($[8\text{ m}, 115\text{ m}]$).
+4. **Matched-Seed Reproducible Evaluation:** Every counter-UAV scenario is evaluated against an exact matched-seed `No-Action Baseline` (`seed = 42` for the canonical case study; `base_seed = 1000` across $N = 30$ independent Monte Carlo trials per scenario) so trajectory deviations isolate the cyber effect from stochastic wind and sensor noise.
+
 ---
 
 ## 4. Modeled Synthetic Cyberattack-Effect Scenarios
@@ -112,7 +119,7 @@ In accordance with CPS security principles, an elevated disagreement ($e(k) > 8.
 
 ### 5.2 Six-Stage Counter-UAV Decision Workflow
 **Module 4 (`src/decision_module.py`)** implements a deterministic, auditable six-stage pipeline:
-1. **Simulated Threat Identification:** Flags inbound trajectories within $245\text{ m}$ of the Core center exhibiting radial closing velocity $v_{\text{close}} > 3.8\text{ m/s}$ and heading alignment $\cos\theta > 0.62$ across **3 consecutive steps ($0.6\text{ s}$)** to eliminate transient radar noise false alarms.
+1. **Simulated Threat Identification:** Flags inbound trajectories within $245\text{ m}$ of the Core center exhibiting radial closing velocity $v_{\text{close}} > 3.8\text{ m/s}$ and heading alignment $\cos\theta > 0.62$ across **3 consecutive steps** to eliminate transient radar noise false alarms. Because the first qualifying observation occurs at frame 1 and confirmation completes on frame 3, the deterministic detection-to-decision delay is uniformly $2 \times \Delta t = 2 \times 0.2\text{ s} = 0.40\text{ s}$.
 2. **Authorization & Pre-Intervention 3D Safety Gate:** Confirms the UAV is NOT above the Civilian Staff Corridor and is within the authorized engagement altitude band $[8\text{ m}, 115\text{ m}]$.
 3. **Selection of Modeled Cyberattack Effect:** Activates the preapproved synthetic scenario (or logs passive observation in `No-Action Baseline` mode).
 4. **Measurement of UAV Response:** Observes control-mode transitions, closing-velocity reversal, $e(k)$ divergence, and `HMAC` rejection telemetry.
@@ -124,7 +131,7 @@ In accordance with CPS security principles, an elevated disagreement ($e(k) > 8.
 ## 6. Experimental Procedure and Simulated Quantitative Findings
 
 ### 6.1 Canonical Matched-Seed Case Study (`seed = 42`)
-All scenarios were first executed from identical initial conditions (`seed = 42`, $\Delta t = 0.2\text{ s}$, nominal speed $11.5\text{ m/s}$). All numerical values below are **simulated measurements**:
+All scenarios were first executed from identical initial conditions (`seed = 42`, $\Delta t = 0.2\text{ s}$, nominal speed $11.5\text{ m/s}$). Note that the uniform `0.40 s` detection-to-decision delay across all runs directly reflects the 3-frame persistence confirmation filter ($2\text{ steps} \times \Delta t = 0.2\text{ s}$ between initial anomalous observation at `28.6 s` and confirmed decision at `29.0 s`). All numerical values below are **simulated measurements**:
 
 | Modeled Scenario (`seed = 42`) | Threat Obs. (s) | Decision Time (s) | Delay (s) | Mean $e(k)$ (m) | Max $e(k)$ (m) | Mean 3D Dev. (m) | Min Core Dist. (m) | Safe? | Final Simulated Outcome |
 | :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :--- |
@@ -193,3 +200,20 @@ To evaluate AI-assisted behavioral classification under heavier radar measuremen
 ## 9. Conclusion
 
 This study designed, implemented, and quantitatively evaluated a five-module **3D Cyberattack-Based Anti-Drone Simulation System**. Across 210 simulated 3D flights, calibrated **GNSS/GPS Spoofing**, **Communication DoS**, **Telemetry Replay**, and **Legacy Command Diversion** each achieved a **100.0% mission disruption rate** with a **0.40 s decision delay** and **100.0% compliance with 3D physical safety boundaries**, whereas **HMAC-SHA256 hardened UAVs** resisted command injection completely—highlighting the necessity of defense-in-depth and strict safety-gated decision workflows in Cyber-Physical Systems Security.
+
+---
+
+## 10. Individual Contribution Statement
+
+Each of the eight (8) team members owned a dedicated codebase module and corresponding report/presentation section:
+
+| # | Student Full Name | Registration ID | Owned Codebase Files | Primary Responsibilities |
+| :-: | :--- | :---: | :--- | :--- |
+| **1** | Mohamed Ibrahim Abdel-Samee | `231017996` | `src/config.py`, `README.md` | 3D airspace geometry, restricted/safe/civilian zones, safety limits, scenario metadata, and project setup documentation. |
+| **2** | Amr Ahmed Nady | `231017908` | `src/uav_simulator.py` | Module 1: 3D Target UAV CPS Simulator (sensing, complementary navigation filter, C2 HMAC-SHA256 verifier, guidance/failsafe controller, 3D dynamics). |
+| **3** | Ahmed Ayman Abdel-Aziz | `231027592` | `src/cyberattack_simulator.py` | Module 3: Offline synthetic cyberattack-effect injectors (GNSS Spoofing, Comm DoS, Replay Attack, Unauthorized Command). |
+| **4** | Mohamed Emad Al-Deen | `231027556` | `src/monitoring_module.py` | Module 2: Independent 3D radar reference tracking $\mathbf{p}_{\text{reference}}(k)$, position disagreement $e(k)$, and 3-frame threat confirmation filter. |
+| **5** | Jana Amir Kamal | `231007567` | `src/decision_module.py` | Module 4: 6-stage Counter-UAV Decision workflow, pre-intervention Civilian Corridor/altitude safety gate, outcome assessment, and event audit logging. |
+| **6** | `[Member 6 Name]` | `[ID 6]` | `src/safety_evaluation.py` | Module 5: 3D physical safety verification, $N=30$ Monte Carlo multi-trial benchmark, and supervised Random Forest Threat Classifier (60/20/20 split). |
+| **7** | `[Member 7 Name]` | `[ID 7]` | `app.py`, `src/viewer_3d.py` | Offline interactive 3D Tactical Airspace Viewer and Streamlit live demonstration dashboard. |
+| **8** | `[Member 8 Name]` | `[ID 8]` | `scripts/generate_all_outputs.py`, `docs/` | Reproducible experiment runner, 300-DPI 3D/2D figures, architecture & scenario flowcharts, Technical Report, and Presentation Deck integration. |

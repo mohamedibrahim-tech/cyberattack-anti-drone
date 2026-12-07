@@ -84,6 +84,14 @@ In <b>Module 1 (<code>src/uav_simulator.py</code>)</b>, the target quadrotor is 
 An unauthorized UAV launches at (55, 60, 0) m, climbs to 50–58 m cruise altitude, and follows an ingress route toward the <b>Restricted Industrial Core</b> centered at (420, 420) m (radius 80 m, ceiling 120 m), attempting a 5.0 s overhead loiter above the Main Turbine Hall. Surrounding airspace includes an <b>Outer Surveillance Buffer</b> (radius 215 m), an unpopulated <b>Safe Containment &amp; Landing Pad</b> at (155, 445) m (radius 50 m), and a <b>Civilian Staff &amp; Highway Corridor</b> at (465, 175) m (radius 65 m) where diverting or crashing a drone is strictly prohibited.
 </p>
 
+<h3>3.3 Attack-Effect Assumptions</h3>
+<ul>
+  <li><b>(a) Pure Software Abstraction:</b> All cyber perturbations act strictly on in-memory simulator variables (bias vectors, synthetic Bernoulli packet drops, historical frame buffers, and Python command objects) with zero RF propagation or live GNSS transmission modeling.</li>
+  <li><b>(b) Independent 3D Reference Tracking:</b> The protected facility uses an independent ground-based 3D radar/optical tracker generating <b>p</b><sub>reference</sub>(<i>k</i>) (&sigma;<sub>xy</sub> = 0.55 m), enabling consistency monitoring even when UAV telemetry is degraded.</li>
+  <li><b>(c) Preapproved &amp; Safety-Gated Activation:</b> Only scenarios listed in <code>SCENARIO_METADATA</code> may be activated, and only after passing both the 3-frame inbound threat confirmation filter and the Civilian Corridor / altitude ([8 m, 115 m]) safety gate.</li>
+  <li><b>(d) Matched-Seed Paired Evaluation:</b> All scenarios are compared against exact matched-seed baselines (<code>seed = 42</code> canonical case study; <code>base_seed = 1000</code> for <i>N</i> = 30 Monte Carlo trials per scenario).</li>
+</ul>
+
 <h2>4. Four Modeled Synthetic Cyberattack Scenarios</h2>
 <ul>
   <li><b>Scenario 1 — GNSS/GPS Spoofing (Integrity):</b> Injects a smooth 14-second ramp offset [+265, &minus;25, 0] m into synthetic GNSS measurements. Because the UAV controller drives <b>p&#770;</b>(<i>k</i>) toward (420, 420, 48) m, its physical airframe steers smoothly North-West into the Safe Containment Zone (155, 445, 48) m without attitude instability.</li>
@@ -119,10 +127,13 @@ An unauthorized UAV launches at (55, 60, 0) m, climbs to 50–58 m cruise altitu
   <i>e</i>(<i>k</i>) = || <b>p</b><sub>reported</sub>(<i>k</i>) &minus; <b>p</b><sub>reference</sub>(<i>k</i>) ||<sub>2</sub>
 </div>
 <p>
-Large values (<i>e</i>(<i>k</i>) &gt; 8.0 m) indicate navigation/telemetry inconsistency rather than proof of a specific attack. <b>Module 4 (<code>src/decision_module.py</code>)</b> enforces a six-stage workflow: <i>Threat Identification (3-frame confirmation) &rarr; Pre-Intervention 3D Safety &amp; Civilian Corridor Check &rarr; Countermeasure Selection &rarr; Response Measurement &rarr; Mission Assessment &rarr; Audit Event Log</i>.
+Large values (<i>e</i>(<i>k</i>) &gt; 8.0 m) indicate navigation/telemetry inconsistency rather than proof of a specific attack. <b>Module 4 (<code>src/decision_module.py</code>)</b> enforces a six-stage workflow: <i>Threat Identification (3-frame confirmation filter &rarr; uniform 0.40 s delay = 2 steps &times; &Delta;t = 0.2 s) &rarr; Pre-Intervention 3D Safety &amp; Civilian Corridor Check &rarr; Countermeasure Selection &rarr; Response Measurement &rarr; Mission Assessment &rarr; Audit Event Log</i>.
 </p>
 
 <h2>6. Quantitative Simulated Results (Single Case Study &amp; Monte Carlo Benchmark)</h2>
+<p>
+All values below are <b>simulated measurements</b>. The uniform <b>0.40 s</b> detection-to-decision delay across every scenario reflects the deterministic 3-frame persistence confirmation filter (2 steps &times; &Delta;<i>t</i> = 0.2 s between initial threat observation and confirmed defensive decision).
+</p>
 
 <table>
   <thead>
@@ -180,6 +191,29 @@ An optional <code>RandomForestClassifier</code> was trained on 144 synthetic fli
 <p>
 While calibrated GNSS spoofing, C2 DoS, replay, and legacy command diversion disrupted 100% of unhardened missions safely in simulation, three critical limitations remain: (1) <b>cryptographic authentication (<code>HMAC-SHA256</code>)</b> completely blocks unauthenticated command injection (0% disruption in Scenario 4B); (2) <b>visual-inertial autonomous drones</b> that operate without GNSS or C2 links can resist external cyber effects; and (3) <b>uncalibrated step-change spoofing</b> could destabilize attitude control or push a drone toward civilian areas—a risk actively prevented in our design via a 14-second smooth spoofing ramp and an automated Civilian Corridor exclusion gate.
 </p>
+
+<h2>10. Individual Contribution Statement</h2>
+<table>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Student Full Name</th>
+      <th>ID</th>
+      <th>Owned Codebase Files</th>
+      <th>Primary Responsibilities</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>1</td><td>Mohamed Ibrahim Abdel-Samee</td><td>231017996</td><td><code>src/config.py</code>, <code>README.md</code></td><td>3D airspace zones, buildings, safety limits, scenario metadata, and setup docs.</td></tr>
+    <tr><td>2</td><td>Amr Ahmed Nady</td><td>231017908</td><td><code>src/uav_simulator.py</code></td><td>Module 1: 3D Target UAV CPS simulator, navigation filter, HMAC verifier, failsafe control.</td></tr>
+    <tr><td>3</td><td>Ahmed Ayman Abdel-Aziz</td><td>231027592</td><td><code>src/cyberattack_simulator.py</code></td><td>Module 3: Synthetic GPS Spoofing, Comm DoS, Replay, and Unauthorized Command injectors.</td></tr>
+    <tr><td>4</td><td>Mohamed Emad Al-Deen</td><td>231027556</td><td><code>src/monitoring_module.py</code></td><td>Module 2: 3D radar reference tracking p<sub>ref</sub>(k), disagreement e(k), threat confirmation.</td></tr>
+    <tr><td>5</td><td>Jana Amir Kamal</td><td>231007567</td><td><code>src/decision_module.py</code></td><td>Module 4: 6-stage decision workflow, Civilian Corridor safety gate, audit event logs.</td></tr>
+    <tr><td>6</td><td>[Member 6 Name]</td><td>[ID 6]</td><td><code>src/safety_evaluation.py</code></td><td>Module 5: 3D safety checks, N=30 Monte Carlo suite, Random Forest ML classifier.</td></tr>
+    <tr><td>7</td><td>[Member 7 Name]</td><td>[ID 7]</td><td><code>app.py</code>, <code>src/viewer_3d.py</code></td><td>Offline interactive 3D Tactical Airspace Viewer and Streamlit live demo dashboard.</td></tr>
+    <tr><td>8</td><td>[Member 8 Name]</td><td>[ID 8]</td><td><code>scripts/generate_all_outputs.py</code>, <code>docs/</code></td><td>Reproducible plots, diagrams, flowcharts, Technical Report, and Presentation Deck.</td></tr>
+  </tbody>
+</table>
 
 </body>
 </html>

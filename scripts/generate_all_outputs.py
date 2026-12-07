@@ -542,13 +542,14 @@ def main() -> None:
     generate_architecture_diagram()
     generate_all_flowcharts()
 
-    # Export standalone offline interactive 3D HTML for GPS Spoofing (and can switch in Streamlit!)
+    # Export standalone offline interactive 3D HTML with all 6 scenarios switchable offline
     html_3d = build_interactive_3d_html(
         traj_df=single_runs["gps_spoofing"]["trajectory_df"],
         scenario_key="gps_spoofing",
         config=cfg,
         baseline_df=base_df,
-        height_px=680,
+        height_px=720,
+        all_scenarios={k: v["trajectory_df"] for k, v in single_runs.items()},
     )
     (ROOT / "results" / "interactive_3d_airspace.html").write_text(html_3d, encoding="utf-8")
 

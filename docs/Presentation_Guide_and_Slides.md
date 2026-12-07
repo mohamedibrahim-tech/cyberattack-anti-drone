@@ -10,15 +10,14 @@
 
 | Time Window | Presenter | Slide(s) | Topic |
 | :--- | :--- | :-: | :--- |
-| `00:00 – 01:30` | **Member 1** | 1–2 | Problem Statement, Defensive Anti-Drone Concept, and UAV as a 3D Cyber-Physical System (CPS). |
-| `01:30 – 02:45` | **Member 2** | 3 | Assumed Restricted Industrial Scenario (3D Zones) & Module 2 Monitoring ($e(k)$ Position Disagreement). |
-| `02:45 – 04:15` | **Member 3** | 4 | Modeled Attacks 1 & 2: GNSS/GPS Spoofing (Safe 3D Diversion) & Communication DoS / Jamming Effect. |
-| `04:15 – 05:45` | **Member 4** | 5 | Modeled Attacks 3 & 4: Telemetry Replay Attack & Unauthorized Command (Legacy vs. HMAC-SHA256 Hardened). |
-| `05:45 – 07:00` | **Member 5** | 6 | Module 4 Counter-UAV Decision Workflow & Pre-Intervention Safety Gate + Audit Event Log. |
-| `07:00 – 10:00` | **Member 8** | *Live Demo* | **Live 3D Streamlit Demonstration** following the exact Section 11 7-step demonstration sequence. |
-| `10:00 – 11:30` | **Member 6** | 7–8 | Quantitative Monte Carlo Comparison ($N=30$ Trials/Scenario) & 3D Physical Safety Verification. |
-| `11:30 – 12:30` | **Member 7** | 9 | Optional Supervised ML Threat Classifier (60/20/20 Split, Confusion Matrix, Precision/Recall/F1/FPR). |
-| `12:30 – 13:30` | **Member 1 / 8** | 10 | Limitations, Unintended Risk Mitigation, Academic/Legal Boundaries, and Conclusion. |
+| `00:00 – 01:30` | **Member 1 (Mohamed Ibrahim)** | 1–2 | Problem Statement, 3D Protected Airspace Scenario (`src/config.py`), and Attack-Effect Assumptions. |
+| `01:30 – 02:45` | **Member 2 (Amr Ahmed)** | 2–3 | Module 1: The UAV as a 3D CPS (`src/uav_simulator.py`), Baseline Flight & `HMAC-SHA256` Command Verifier. |
+| `02:45 – 04:15` | **Member 3 (Ahmed Ayman)** | 4–5 | Module 3: Four Synthetic Cyberattack Scenarios (`src/cyberattack_simulator.py`) — GPS Spoofing, Comm DoS, Replay & Unauth Command. |
+| `04:15 – 05:30` | **Member 4 (Mohamed Emad)** | 3 | Module 2: 3D Radar Reference Tracking, Position Disagreement $e(k)$, and 3-Frame Persistence Filter (`0.40 s` delay). |
+| `05:30 – 06:45` | **Member 5 (Jana Amir)** | 6 | Module 4: 6-Stage Counter-UAV Decision Workflow, Civilian Corridor Safety Gate & Event Audit Log (`src/decision_module.py`). |
+| `06:45 – 09:45` | **Member 7 (`[Member 7]`)** | *Live Demo* | **Live 3D Interactive Demonstration** (`app.py` / `src/viewer_3d.py`) following the exact Section 11 7-step workflow. |
+| `09:45 – 11:45` | **Member 6 (`[Member 6]`)** | 7–8 | Module 5: 3D Safety Verification, Monte Carlo Results ($N=30$/scenario), and Random Forest ML Classifier (`src/safety_evaluation.py`). |
+| `11:45 – 13:30` | **Member 8 (`[Member 8]`)** | 9 | Reproducible Outputs (`scripts/generate_all_outputs.py`), Limitations, Unintended Risk Mitigation & Conclusion. |
 
 ---
 
