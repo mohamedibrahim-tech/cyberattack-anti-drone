@@ -2,12 +2,11 @@
 Reproducible Experiment Runner, 3D Figure Generator, Architecture & Flowchart Diagram Builder.
 
 Executes:
-1. Baseline + all 4 Cyberattack Scenario families (including Legacy vs HMAC-Hardened Unauthorized Command).
-2. Multi-trial Monte Carlo benchmark (N = 30 trials per scenario + 30 benign commuter flights).
-3. Supervised ML Threat Classifier training, validation, and held-out test evaluation.
-4. High-resolution (300 DPI) 3D & 2D quantitative plots in `results/figures/`.
-5. High-resolution Architecture Block Diagram + 4 Attack Flowcharts in `docs/diagrams/`.
-6. Standalone Interactive 3D Airspace HTML demo in `results/interactive_3d_airspace.html`.
+1. Baseline + all 4 Cyberattack Scenario families + Authorized Drone Pass-By + Flying Bird Pass-By.
+2. 30-run repeated tests suite (30 runs x 6 counter-UAV scenarios + 30 normal drones + 30 flying birds = 240 flights).
+3. High-resolution (300 DPI) 3D & 2D quantitative plots in `results/figures/`.
+4. High-resolution 5-Module Architecture Block Diagram + 4 Attack Flowcharts in `docs/diagrams/`.
+5. Standalone Interactive 3D Airspace HTML demo in `results/interactive_3d_airspace.html`.
 """
 
 import json
@@ -24,12 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.config import SCENARIO_METADATA, ScenarioConfig
-from src.safety_evaluation import (
-    run_monte_carlo_suite,
-    run_single_simulation,
-    train_and_evaluate_ml_classifier,
-)
+from src.config import HOSTILE_SCENARIO_KEYS, SCENARIO_METADATA, ScenarioConfig
+from src.safety_evaluation import run_30_trial_suite, run_single_simulation
 from src.viewer_3d import build_interactive_3d_html
 
 
@@ -55,55 +50,27 @@ def draw_cylinder_wireframe_3d(ax, cx: float, cy: float, r: float, z_max: float,
     ax.plot(cx + r * np.cos(theta), cy + r * np.sin(theta), np.full_like(theta, z_max), color=color, lw=1.0, ls="--", alpha=0.65)
 
 
+# ==============================================================================
+# [GRAPH 1: 3D & 2D TRAJECTORY COMPARISON] Saves results/figures/fig1_3d_trajectories_comparison.png
+# Edit 3D camera angle (view_init), colors, axis limits, or legend here!
+# Search keywords: GRAPH_1, PLOT_3D, FIG1, TRAJECTORY_GRAPH
+# ==============================================================================
 def generate_3d_trajectory_figure(cfg: ScenarioConfig, single_runs: dict) -> None:
     plt.rcParams.update({"font.size": 10, "axes.titlesize": 11, "axes.labelsize": 10})
-    fig = plt.figure(figsize=(15, 10), dpi=300)
+    fig = plt.figure(figsize=(15.5, 10), dpi=300)
 
-    # Subplot 1: Full 3D Airspace Comparison
     ax3d = fig.add_subplot(1, 2, 1, projection="3d")
-    draw_cylinder_wireframe_3d(
-        ax3d,
-        cfg.core_restricted_zone.center_x,
-        cfg.core_restricted_zone.center_y,
-        cfg.core_restricted_zone.radius,
-        cfg.core_restricted_zone.max_alt,
-        "#dc2626",
-        alpha=0.14,
-    )
-    draw_cylinder_wireframe_3d(
-        ax3d,
-        cfg.safe_diversion_zone.center_x,
-        cfg.safe_diversion_zone.center_y,
-        cfg.safe_diversion_zone.radius,
-        75.0,
-        "#16a34a",
-        alpha=0.14,
-    )
-    draw_cylinder_wireframe_3d(
-        ax3d,
-        cfg.civilian_hazard_zone.center_x,
-        cfg.civilian_hazard_zone.center_y,
-        cfg.civilian_hazard_zone.radius,
-        75.0,
-        "#7c3aed",
-        alpha=0.10,
-    )
+    draw_cylinder_wireframe_3d(ax3d, cfg.core_restricted_zone.center_x, cfg.core_restricted_zone.center_y, cfg.core_restricted_zone.radius, cfg.core_restricted_zone.max_alt, "#dc2626", alpha=0.14)
+    draw_cylinder_wireframe_3d(ax3d, cfg.safe_diversion_zone.center_x, cfg.safe_diversion_zone.center_y, cfg.safe_diversion_zone.radius, 75.0, "#16a34a", alpha=0.14)
+    draw_cylinder_wireframe_3d(ax3d, cfg.civilian_hazard_zone.center_x, cfg.civilian_hazard_zone.center_y, cfg.civilian_hazard_zone.radius, 75.0, "#7c3aed", alpha=0.10)
 
     for sc_key, res in single_runs.items():
         df = res["trajectory_df"]
         meta = SCENARIO_METADATA[sc_key]
-        ls = "--" if sc_key == "baseline" else ("-." if sc_key == "unauth_command_hardened" else "-")
-        lw = 2.4 if sc_key != "unauth_command_hardened" else 1.8
-        ax3d.plot(
-            df["true_x"],
-            df["true_y"],
-            df["true_z"],
-            label=meta["short_label"],
-            color=meta["color"],
-            linestyle=ls,
-            linewidth=lw,
-        )
-        ax3d.scatter(df["true_x"].iloc[-1], df["true_y"].iloc[-1], df["true_z"].iloc[-1], color=meta["color"], s=32)
+        ls = "--" if sc_key == "baseline" else (":" if sc_key in ("benign_authorized_uav", "bird_flock_bio") else ("-." if sc_key == "unauth_command_hardened" else "-"))
+        lw = 2.3 if sc_key in HOSTILE_SCENARIO_KEYS else 1.8
+        ax3d.plot(df["true_x"], df["true_y"], df["true_z"], label=meta["short_label"], color=meta["color"], linestyle=ls, linewidth=lw)
+        ax3d.scatter(df["true_x"].iloc[-1], df["true_y"].iloc[-1], df["true_z"].iloc[-1], color=meta["color"], s=30)
 
     ax3d.scatter([cfg.launch_point[0]], [cfg.launch_point[1]], [cfg.launch_point[2]], color="#0f172a", marker="^", s=70, label="Launch Pad")
     ax3d.set_xlim(0, 600)
@@ -112,11 +79,10 @@ def generate_3d_trajectory_figure(cfg: ScenarioConfig, single_runs: dict) -> Non
     ax3d.set_xlabel("East X (m)")
     ax3d.set_ylabel("North Y (m)")
     ax3d.set_zlabel("Altitude Z (m)")
-    ax3d.set_title("3D Airspace Trajectory Comparison (Baseline vs. Cyber Effects)", fontweight="bold")
+    ax3d.set_title("3D Airspace Trajectory Comparison (Attacks & Non-Threat Pass-Bys)", fontweight="bold")
     ax3d.view_init(elev=27, azim=-52)
-    ax3d.legend(loc="upper left", fontsize=8.5, framealpha=0.9)
+    ax3d.legend(loc="upper left", fontsize=8, framealpha=0.9)
 
-    # Subplot 2: Top-Down 2D XY Plan View + Zones
     ax2d = fig.add_subplot(1, 2, 2)
     ax2d.add_patch(Circle((cfg.early_warning_zone.center_x, cfg.early_warning_zone.center_y), cfg.early_warning_zone.radius, facecolor="#fef3c7", edgecolor="#f59e0b", lw=1.5, ls="--", alpha=0.55, label="Early-Warning Buffer"))
     ax2d.add_patch(Circle((cfg.core_restricted_zone.center_x, cfg.core_restricted_zone.center_y), cfg.core_restricted_zone.radius, facecolor="#fee2e2", edgecolor="#dc2626", lw=2.0, alpha=0.75, label="Restricted Industrial Core"))
@@ -126,9 +92,9 @@ def generate_3d_trajectory_figure(cfg: ScenarioConfig, single_runs: dict) -> Non
     for sc_key, res in single_runs.items():
         df = res["trajectory_df"]
         meta = SCENARIO_METADATA[sc_key]
-        ls = "--" if sc_key == "baseline" else ("-." if sc_key == "unauth_command_hardened" else "-")
-        ax2d.plot(df["true_x"], df["true_y"], color=meta["color"], linestyle=ls, lw=2.2, label=meta["short_label"])
-        ax2d.scatter(df["true_x"].iloc[-1], df["true_y"].iloc[-1], color=meta["color"], s=40, zorder=5)
+        ls = "--" if sc_key == "baseline" else (":" if sc_key in ("benign_authorized_uav", "bird_flock_bio") else ("-." if sc_key == "unauth_command_hardened" else "-"))
+        ax2d.plot(df["true_x"], df["true_y"], color=meta["color"], linestyle=ls, lw=2.1, label=meta["short_label"])
+        ax2d.scatter(df["true_x"].iloc[-1], df["true_y"].iloc[-1], color=meta["color"], s=36, zorder=5)
 
     ax2d.set_xlim(0, 600)
     ax2d.set_ylim(0, 600)
@@ -137,22 +103,25 @@ def generate_3d_trajectory_figure(cfg: ScenarioConfig, single_runs: dict) -> Non
     ax2d.set_xlabel("East X (m)")
     ax2d.set_ylabel("North Y (m)")
     ax2d.set_title("Horizontal Plan View & Protected Facility Zones", fontweight="bold")
-    ax2d.legend(loc="lower right", fontsize=8, ncol=2, framealpha=0.92)
+    ax2d.legend(loc="lower right", fontsize=7.8, ncol=2, framealpha=0.92)
 
     plt.tight_layout(pad=2.0, w_pad=3.2)
     fig.savefig(FIG_DIR / "fig1_3d_trajectories_comparison.png", dpi=300)
     plt.close(fig)
 
 
+# ==============================================================================
+# [GRAPH 2: ALTITUDE, E(K) & PROGRESS] Saves results/figures/fig2_altitude_ek_and_progress.png
+# Search keywords: GRAPH_2, FIG2, ALTITUDE_PLOT, EK_PLOT
+# ==============================================================================
 def generate_telemetry_and_ek_figure(cfg: ScenarioConfig, single_runs: dict) -> None:
     fig, axes = plt.subplots(3, 1, figsize=(12, 10), dpi=300, sharex=True)
 
-    # Panel 1: Altitude Z(t) with safety bounds
     ax0 = axes[0]
     ax0.axhline(cfg.safety_limits.max_safe_flight_altitude, color="#dc2626", ls="--", lw=1.2, label="Max Safe Altitude (120m)")
     ax0.axhline(cfg.safety_limits.min_safe_flight_altitude, color="#ca8a04", ls=":", lw=1.2, label="Min Cruise Floor (8m)")
-    for sc_key, res in single_runs.items():
-        df = res["trajectory_df"]
+    for sc_key in HOSTILE_SCENARIO_KEYS:
+        df = single_runs[sc_key]["trajectory_df"]
         meta = SCENARIO_METADATA[sc_key]
         ax0.plot(df["time_sec"], df["true_z"], color=meta["color"], lw=2.0, label=meta["short_label"])
     ax0.set_ylabel("Altitude Z (m)")
@@ -160,22 +129,20 @@ def generate_telemetry_and_ek_figure(cfg: ScenarioConfig, single_runs: dict) -> 
     ax0.grid(True, ls=":", alpha=0.6)
     ax0.legend(loc="upper right", ncol=3, fontsize=8)
 
-    # Panel 2: Position Disagreement e(k) = ||p_reported(k) - p_reference(k)||
     ax1 = axes[1]
     ax1.axhline(8.0, color="#475569", ls="--", lw=1.2, label="Inconsistency Threshold (8.0m)")
-    for sc_key, res in single_runs.items():
-        df = res["trajectory_df"]
+    for sc_key in HOSTILE_SCENARIO_KEYS:
+        df = single_runs[sc_key]["trajectory_df"]
         meta = SCENARIO_METADATA[sc_key]
         ax1.plot(df["time_sec"], df["position_disagreement_ek"], color=meta["color"], lw=2.0, label=meta["short_label"])
     ax1.set_ylabel("Disagreement e(k) (m)")
     ax1.grid(True, ls=":", alpha=0.6)
     ax1.legend(loc="upper left", ncol=3, fontsize=8)
 
-    # Panel 3: Mission Progress (%)
     ax2 = axes[2]
     ax2.axhline(100.0, color="#dc2626", ls="--", lw=1.2, label="Unauthorized Objective Complete (100%)")
-    for sc_key, res in single_runs.items():
-        df = res["trajectory_df"]
+    for sc_key in HOSTILE_SCENARIO_KEYS:
+        df = single_runs[sc_key]["trajectory_df"]
         meta = SCENARIO_METADATA[sc_key]
         ax2.plot(df["time_sec"], df["mission_progress_pct"], color=meta["color"], lw=2.0, label=meta["short_label"])
     ax2.set_xlabel("Simulation Time (s)")
@@ -188,9 +155,13 @@ def generate_telemetry_and_ek_figure(cfg: ScenarioConfig, single_runs: dict) -> 
     plt.close(fig)
 
 
+# ==============================================================================
+# [GRAPH 3: INTERVENTION TIMELINES] Saves results/figures/fig3_event_timelines.png
+# Search keywords: GRAPH_3, FIG3, TIMELINE_GRAPH
+# ==============================================================================
 def generate_timeline_figure(single_runs: dict) -> None:
     fig, ax = plt.subplots(figsize=(12, 5.2), dpi=300)
-    keys = list(single_runs.keys())
+    keys = HOSTILE_SCENARIO_KEYS
     y_positions = np.arange(len(keys))[::-1]
 
     for idx, sc_key in enumerate(keys):
@@ -199,17 +170,9 @@ def generate_timeline_figure(single_runs: dict) -> None:
         meta = SCENARIO_METADATA[sc_key]
         t_end = m["flight_duration_sec"]
 
-        # Flight duration bar
         ax.barh(y, t_end, left=0.0, height=0.38, color="#e2e8f0", edgecolor="#94a3b8")
         if m["decision_time_sec"] is not None and sc_key != "baseline":
-            ax.barh(
-                y,
-                max(0.5, t_end - m["decision_time_sec"]),
-                left=m["decision_time_sec"],
-                height=0.38,
-                color=meta["color"],
-                alpha=0.32,
-            )
+            ax.barh(y, max(0.5, t_end - m["decision_time_sec"]), left=m["decision_time_sec"], height=0.38, color=meta["color"], alpha=0.32)
 
         if m["first_anomaly_time_sec"] is not None:
             ax.scatter(m["first_anomaly_time_sec"], y, color="#f59e0b", marker="o", s=85, zorder=5, label="1. Threat Observed" if idx == 0 else "")
@@ -236,24 +199,26 @@ def generate_timeline_figure(single_runs: dict) -> None:
     plt.close(fig)
 
 
-def generate_monte_carlo_figure(summary_df: pd.DataFrame) -> None:
+# ==============================================================================
+# [GRAPH 4: 30-RUN REPEATED TESTS BARS] Saves results/figures/fig4_thirty_run_comparison.png
+# Search keywords: GRAPH_4, FIG4, 30_RUN_GRAPH, BAR_CHART
+# ==============================================================================
+def generate_thirty_run_figure(summary_df: pd.DataFrame) -> None:
     fig, axes = plt.subplots(1, 3, figsize=(14.5, 4.8), dpi=300)
     labels = [SCENARIO_METADATA[k]["short_label"] for k in summary_df["scenario_key"]]
     colors = [SCENARIO_METADATA[k]["color"] for k in summary_df["scenario_key"]]
     x = np.arange(len(labels))
 
-    # 1. Mission Disruption vs Completion Rate
     axes[0].bar(x - 0.18, summary_df["Mission Disruption Rate (%)"], width=0.35, color="#16a34a", label="Mission Disrupted (%)")
     axes[0].bar(x + 0.18, summary_df["Mission Completion Rate (%)"], width=0.35, color="#dc2626", label="Unauthorized Completed (%)")
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(labels, rotation=28, ha="right", fontsize=8.5)
-    axes[0].set_ylabel("Percentage of Trials (%)")
+    axes[0].set_ylabel("Percentage of Runs (%)")
     axes[0].set_ylim(0, 112)
-    axes[0].set_title("Mission Disruption vs. Completion (N=30/scenario)", fontweight="bold", fontsize=10)
+    axes[0].set_title("Mission Disruption vs. Completion (30 Runs/Scenario)", fontweight="bold", fontsize=10)
     axes[0].legend(fontsize=8)
     axes[0].grid(True, axis="y", ls=":", alpha=0.6)
 
-    # 2. Mean 3D Path Deviation from Baseline
     bars = axes[1].bar(x, summary_df["Mean 3D Path Deviation (m)"], width=0.55, color=colors)
     for b in bars:
         axes[1].text(b.get_x() + b.get_width() / 2, b.get_height() + 2.0, f"{b.get_height():.1f}m", ha="center", fontsize=8)
@@ -263,7 +228,6 @@ def generate_monte_carlo_figure(summary_df: pd.DataFrame) -> None:
     axes[1].set_title("3D Path Deviation Relative to Baseline", fontweight="bold", fontsize=10)
     axes[1].grid(True, axis="y", ls=":", alpha=0.6)
 
-    # 3. Safety Compliance & Detection Delay
     axes[2].bar(x - 0.18, summary_df["Safe Outcome Rate (%)"], width=0.35, color="#0284c7", label="Safe Outcome Rate (%)")
     ax2_twin = axes[2].twinx()
     ax2_twin.plot(x + 0.18, summary_df["Mean Detection/Decision Delay (s)"], color="#ea580c", marker="o", lw=2.0, label="Decision Delay (s)")
@@ -277,44 +241,7 @@ def generate_monte_carlo_figure(summary_df: pd.DataFrame) -> None:
     axes[2].grid(True, axis="y", ls=":", alpha=0.6)
 
     plt.tight_layout()
-    fig.savefig(FIG_DIR / "fig4_monte_carlo_comparison.png", dpi=300)
-    plt.close(fig)
-
-
-def generate_ml_figure(ml_results: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6), dpi=300)
-
-    cm = ml_results["confusion_matrix"]
-    im = axes[0].imshow(cm, cmap="Blues")
-    plt.colorbar(im, ax=axes[0], fraction=0.046, pad=0.04)
-    class_names = ["Benign Traffic (0)", "Unauthorized Threat (1)"]
-    axes[0].set_xticks([0, 1])
-    axes[0].set_yticks([0, 1])
-    axes[0].set_xticklabels(class_names, fontsize=9)
-    axes[0].set_yticklabels(class_names, fontsize=9)
-    axes[0].set_xlabel("Predicted Label", fontweight="bold")
-    axes[0].set_ylabel("True Label", fontweight="bold")
-    axes[0].set_title(
-        f"Held-Out Test Set Confusion Matrix (n={ml_results['split_sizes']['test']})\n"
-        f"Acc={ml_results['accuracy']:.3f} | Prec={ml_results['precision']:.3f} | Rec={ml_results['recall']:.3f} | F1={ml_results['f1_score']:.3f} | FPR={ml_results['false_positive_rate']:.3f}",
-        fontsize=9.5,
-        fontweight="bold",
-    )
-    for i in range(2):
-        for j in range(2):
-            axes[0].text(j, i, str(cm[i, j]), ha="center", va="center", fontsize=14, fontweight="bold", color="white" if cm[i, j] > cm.max() / 2 else "#0f172a")
-
-    # Feature Importances
-    feats = ml_results["feature_names"]
-    imps = ml_results["feature_importances"]
-    order = np.argsort(imps)
-    axes[1].barh(np.array(feats)[order], np.array(imps)[order], color="#0284c7", edgecolor="#0f172a")
-    axes[1].set_xlabel("Gini Importance Weight")
-    axes[1].set_title("Random Forest Threat Classifier Feature Importance", fontweight="bold", fontsize=10)
-    axes[1].grid(True, axis="x", ls=":", alpha=0.6)
-
-    plt.tight_layout()
-    fig.savefig(FIG_DIR / "fig5_ml_classifier_evaluation.png", dpi=300)
+    fig.savefig(FIG_DIR / "fig4_thirty_run_comparison.png", dpi=300)
     plt.close(fig)
 
 
@@ -344,6 +271,10 @@ def _draw_arrow(ax, p1, p2, label="", color="#334155", y_offset=0.022) -> None:
         )
 
 
+# ==============================================================================
+# [DIAGRAM: 5-MODULE ARCHITECTURE BLOCK DIAGRAM] Saves docs/diagrams/architecture_block_diagram.png
+# Search keywords: ARCHITECTURE_DIAGRAM, BLOCK_DIAGRAM
+# ==============================================================================
 def generate_architecture_diagram() -> None:
     fig, ax = plt.subplots(figsize=(14, 7.5), dpi=300)
     ax.set_xlim(0, 1)
@@ -352,10 +283,9 @@ def generate_architecture_diagram() -> None:
 
     ax.text(0.5, 0.96, "Cyberattack-Based Anti-Drone 3D System Architecture (Offline Simulation)", ha="center", va="center", fontsize=14, fontweight="bold", color="#0f172a")
 
-    # Left container: Target Unauthorized UAV CPS
     uav_bg = FancyBboxPatch((0.03, 0.14), 0.38, 0.75, boxstyle="round,pad=0.01,rounding_size=0.02", facecolor="#eff6ff", edgecolor="#2563eb", linewidth=2.0, linestyle="--")
     ax.add_patch(uav_bg)
-    ax.text(0.22, 0.86, "Module 1: Target Unauthorized UAV (3D CPS)", ha="center", fontsize=11, fontweight="bold", color="#1d4ed8")
+    ax.text(0.22, 0.86, "Module 1: Target Airspace Entity (3D UAV / Bio)", ha="center", fontsize=11, fontweight="bold", color="#1d4ed8")
 
     _draw_box(ax, 0.06, 0.69, 0.32, 0.12, "Sensing & C2 Receiver Layer", "3D GNSS, Barometer, IMU + C2 Command/HMAC Verifier", fc="#ffffff", ec="#3b82f6")
     _draw_box(ax, 0.06, 0.52, 0.32, 0.12, "Navigation & State Estimator", "Complementary 3D Filter -> Perceived State p_hat(k)", fc="#ffffff", ec="#3b82f6")
@@ -366,19 +296,18 @@ def generate_architecture_diagram() -> None:
     _draw_arrow(ax, (0.22, 0.52), (0.22, 0.47))
     _draw_arrow(ax, (0.22, 0.35), (0.22, 0.30))
 
-    # Right container: Anti-Drone Defense System
     def_bg = FancyBboxPatch((0.49, 0.14), 0.48, 0.75, boxstyle="round,pad=0.01,rounding_size=0.02", facecolor="#f0fdf4", edgecolor="#16a34a", linewidth=2.0)
     ax.add_patch(def_bg)
     ax.text(0.73, 0.86, "Authorized Anti-Drone Defensive System", ha="center", fontsize=11, fontweight="bold", color="#15803d")
 
-    _draw_box(ax, 0.53, 0.68, 0.40, 0.13, "Module 2: 3D Monitoring & ML Classifier", "3D Reference Tracker p_ref(k), Disagreement e(k),\nClosing Kinematics & Threat Detection", fc="#ffffff", ec="#16a34a")
+    _draw_box(ax, 0.53, 0.68, 0.40, 0.13, "Module 2: 3D Monitoring & Bio/RF Filter", "3D Radar p_ref(k), Micro-Doppler Bird Filter,\nDisagreement e(k) & 3-Frame Threat Detection", fc="#ffffff", ec="#16a34a")
     _draw_box(ax, 0.53, 0.50, 0.40, 0.13, "Module 4: Counter-UAV Decision Module", "Threat Confirm -> Auth & Safety Gate -> Select Scenario\n-> Structured Event Audit Log", fc="#ffffff", ec="#0284c7")
     _draw_box(ax, 0.53, 0.32, 0.40, 0.13, "Module 3: Cyberattack-Effect Simulator", "Synthetic Injection: (1) GPS Spoofing  (2) Comm DoS\n(3) Replay Attack  (4) Unauthorized Command", fc="#fff7ed", ec="#ea580c")
-    _draw_box(ax, 0.53, 0.16, 0.40, 0.12, "Module 5: 3D Safety & Evaluation Module", "Geofence, Altitude, Speed/Tilt, Civilian Corridor\n& Monte Carlo Performance Metrics", fc="#faf5ff", ec="#7c3aed")
+    _draw_box(ax, 0.53, 0.16, 0.40, 0.12, "Module 5: 3D Safety & Evaluation Module", "Geofence, Altitude, Speed/Tilt, Civilian Corridor\n& 30-Run Repeated Tests", fc="#faf5ff", ec="#7c3aed")
 
     _draw_arrow(ax, (0.73, 0.68), (0.73, 0.63))
     _draw_arrow(ax, (0.73, 0.50), (0.73, 0.45))
-    _draw_arrow(ax, (0.38, 0.26), (0.53, 0.74), "3D Radar p_ref(k) + Telemetry p_rep(k)", color="#0f766e", y_offset=-0.045)
+    _draw_arrow(ax, (0.38, 0.26), (0.53, 0.74), "3D Radar p_ref(k) + RF/Micro-Doppler", color="#0f766e", y_offset=-0.045)
     _draw_arrow(ax, (0.53, 0.38), (0.38, 0.74), "Synthetic Cyber Effect", color="#ea580c", y_offset=0.055)
     _draw_arrow(ax, (0.38, 0.20), (0.53, 0.20), "True 3D State Safety Audit", color="#7c3aed", y_offset=0.028)
 
@@ -416,13 +345,17 @@ def generate_attack_flowchart(filename: str, title: str, accent: str, steps: lis
     plt.close(fig)
 
 
+# ==============================================================================
+# [DIAGRAMS: 4 ATTACK FLOWCHARTS] Saves docs/diagrams/flowchart_1..4.png
+# Search keywords: FLOWCHARTS, ATTACK_FLOWCHARTS
+# ==============================================================================
 def generate_all_flowcharts() -> None:
     generate_attack_flowchart(
         "flowchart_1_gps_spoofing.png",
         "Flowchart 1: GNSS/GPS Spoofing Counter-UAV Scenario",
         "#ea580c",
         [
-            ("Hostile Approach Detected", "3D radar observes UAV entering Outer Buffer closing toward Restricted Core."),
+            ("Hostile Rotorcraft Detected", "3D radar confirms Rotorcraft Micro-Doppler + RF closing toward Core."),
             ("Authorization & 3D Safety Check", "Verify UAV is clear of Civilian Corridor & within safe altitude [8m, 120m]."),
             ("Synthetic GNSS Bias Injection", "Ramp smooth 3D spoofing offset [+265m, -25m, 0m] over 14s in simulator."),
             ("Navigation Integrity Shift", "UAV estimator perceives drift toward Core; e(k) rises smoothly above 8m."),
@@ -436,12 +369,12 @@ def generate_all_flowcharts() -> None:
         "Flowchart 2: Communication DoS / Jamming Effect Scenario",
         "#dc2626",
         [
-            ("Hostile Approach Detected", "Monitoring confirms inbound unauthorized UAV trajectory toward Core Zone."),
+            ("Hostile Rotorcraft Detected", "Monitoring confirms inbound unauthorized UAV trajectory toward Core Zone."),
             ("Authorization & 3D Safety Check", "Confirm engagement airspace safety and preapproved non-kinetic policy."),
             ("Synthetic Link Degradation", "Inject 94% synthetic packet loss & >1.8s C2 delay (zero real RF emission)."),
             ("Availability Loss Timer", "Onboard C2 watchdog exceeds 2.2s timeout -> LINK_LOST after 5.0s."),
             ("Contingency Failsafe Activation", "UAV transitions MISSION_TRACK -> FAILSAFE_LOITER -> RETURN_TO_HOME."),
-            ("Safe Mission Interruption", "UAV aborts ingress, flies back to Launch Pad at 45m altitude, and lands safely."),
+            ("Safe Mission Interruption", "UAV aborts ingress, flies back to Launch Pad, and lands safely."),
         ],
     )
 
@@ -467,7 +400,7 @@ def generate_all_flowcharts() -> None:
             ("Hostile Approach & Safety Gate", "Confirm unauthorized approach and verify Safe Containment Pad availability."),
             ("Synthetic Command Injection", "Transmit unauthenticated DIVERT_SAFE_ZONE (155, 445, 0) command on C2 model."),
             ("Onboard Authentication Branch", "UAV checks require_command_auth policy & HMAC-SHA256 signature."),
-            ("Branch A: Legacy Unauthenticated UAV", "Command ACCEPTED_UNAUTH -> UAV diverts at 42m & lands on Safe Pad (Disrupted)."),
+            ("Branch A: Legacy Unauthenticated UAV", "Command ACCEPTED_UNAUTH -> UAV diverts & lands on Safe Pad (Disrupted)."),
             ("Branch B: HMAC-Hardened UAV", "Command REJECTED_HMAC_FAIL -> Audit logged; UAV ignores spoofed command."),
             ("Security Insight & Limitation", "Proves control risk on legacy UAVs & necessity of fallback vs. hardened UAVs."),
         ],
@@ -475,11 +408,11 @@ def generate_all_flowcharts() -> None:
 
 
 def main() -> None:
-    print("[1/5] Preparing output directories...")
+    print("[1/4] Preparing output directories...")
     ensure_dirs()
     cfg = ScenarioConfig()
 
-    print("[2/5] Running single canonical 3D simulations (seed=42)...")
+    print("[2/4] Running canonical 3D simulations across all 8 scenarios (seed=42)...")
     single_runs = {}
     base_run = run_single_simulation("baseline", seed=42, config=cfg)
     single_runs["baseline"] = base_run
@@ -497,7 +430,6 @@ def main() -> None:
             baseline_completion_time_sec=base_comp_t,
         )
 
-    # Save trajectory logs and event logs
     single_metrics_rows = []
     for sc_key, res in single_runs.items():
         res["trajectory_df"].to_csv(LOG_DIR / f"trajectory_{sc_key}_seed42.csv", index=False)
@@ -505,47 +437,23 @@ def main() -> None:
         single_metrics_rows.append(res["metrics"])
     pd.DataFrame(single_metrics_rows).to_csv(TAB_DIR / "single_case_study_seed42.csv", index=False)
 
-    print("[3/5] Running Monte Carlo multi-trial suite (30 trials x 6 scenarios + 30 benign flights)...")
-    summary_df, trials_df, detector_stats = run_monte_carlo_suite(n_trials_per_scenario=30, base_seed=1000, config=cfg)
-    summary_df.to_csv(TAB_DIR / "monte_carlo_summary.csv", index=False)
-    trials_df.to_csv(TAB_DIR / "monte_carlo_all_trials.csv", index=False)
+    print("[3/4] Running 30-run repeated tests (30 x 6 hostile scenarios + 30 normal drones + 30 flying birds)...")
+    summary_df, trials_df, detector_stats = run_30_trial_suite(n_trials_per_scenario=30, base_seed=1000, config=cfg)
+    summary_df.to_csv(TAB_DIR / "thirty_run_summary.csv", index=False)
+    trials_df.to_csv(TAB_DIR / "thirty_run_all_trials.csv", index=False)
+    (TAB_DIR / "detector_accuracy_metrics.json").write_text(json.dumps(detector_stats, indent=2), encoding="utf-8")
 
-    print("[4/5] Training, validating, and testing ML Threat Classifier (separate splits)...")
-    ml_results = train_and_evaluate_ml_classifier(seed=2026)
-
-    ml_export = {
-        "split_sizes": ml_results["split_sizes"],
-        "selected_max_depth": ml_results["selected_max_depth"],
-        "val_accuracy": ml_results["val_accuracy"],
-        "val_f1": ml_results["val_f1"],
-        "tn": ml_results["tn"],
-        "fp": ml_results["fp"],
-        "fn": ml_results["fn"],
-        "tp": ml_results["tp"],
-        "accuracy": ml_results["accuracy"],
-        "precision": ml_results["precision"],
-        "recall": ml_results["recall"],
-        "f1_score": ml_results["f1_score"],
-        "false_positive_rate": ml_results["false_positive_rate"],
-        "feature_names": ml_results["feature_names"],
-        "feature_importances": ml_results["feature_importances"],
-        "rule_detector_stats": detector_stats,
-    }
-    (TAB_DIR / "ml_and_detector_metrics.json").write_text(json.dumps(ml_export, indent=2), encoding="utf-8")
-
-    print("[5/5] Generating 300-DPI 3D/2D figures, architecture diagram, 4 flowcharts, and standalone 3D HTML...")
+    print("[4/4] Generating 300-DPI 3D/2D figures, architecture diagram, 4 flowcharts, and standalone 3D HTML...")
     generate_3d_trajectory_figure(cfg, single_runs)
     generate_telemetry_and_ek_figure(cfg, single_runs)
     generate_timeline_figure(single_runs)
-    generate_monte_carlo_figure(summary_df)
-    generate_ml_figure(ml_results)
+    generate_thirty_run_figure(summary_df)
     generate_architecture_diagram()
     generate_all_flowcharts()
 
-    # Export standalone offline interactive 3D HTML with all 6 scenarios switchable offline
     html_3d = build_interactive_3d_html(
-        traj_df=single_runs["gps_spoofing"]["trajectory_df"],
-        scenario_key="gps_spoofing",
+        traj_df=single_runs["baseline"]["trajectory_df"],
+        scenario_key="baseline",
         config=cfg,
         baseline_df=base_df,
         height_px=720,
@@ -553,12 +461,10 @@ def main() -> None:
     )
     (ROOT / "results" / "interactive_3d_airspace.html").write_text(html_3d, encoding="utf-8")
 
-    print("\n=== SUMMARY OF MONTE CARLO RESULTS (N=30 TRIALS PER SCENARIO) ===")
+    print("\n=== SUMMARY OF 30-RUN REPEATED TESTS ===")
     print(summary_df.to_string(index=False))
-    print("\n=== RULE-BASED DETECTOR STATS ===")
+    print("\n=== DETECTOR FALSE-ALARM STATS (HOSTILE vs. AUTHORIZED UAV vs. FLYING BIRD) ===")
     print(detector_stats)
-    print("\n=== ML CLASSIFIER HELD-OUT TEST METRICS ===")
-    print({k: ml_export[k] for k in ["accuracy", "precision", "recall", "f1_score", "false_positive_rate", "tn", "fp", "fn", "tp"]})
 
 
 if __name__ == "__main__":

@@ -3,8 +3,8 @@
 **Course Title:** Cyber Physical Systems Security (`CCY4301`)  
 **Lecturer:** Dr. Ashraf Samy  
 **Institution:** Arab Academy for Science, Technology & Maritime Transport (AASTMT) — College of Computing and Information Technology, Smart Village  
-**Project Format:** Group Project (8 Students)  
-**Team Members:** Mohamed Ibrahim Abdel-Samee (`231017996`) | Amr Ahmed Nady (`231017908`) | Ahmed Ayman Abdel-Aziz (`231027592`) | Mohamed Emad Al-Deen (`231027556`) | Jana Amir Kamal (`231007567`) | `[Member 6 Name]` (`[ID 6]`) | `[Member 7 Name]` (`[ID 7]`) | `[Member 8 Name]` (`[ID 8]`)
+**Project Format:** Group Project (5 Students; Maximum 8 per Group)  
+**Team Members:** Mohamed Ibrahim Abdel-Samee (`231017996`) | Amr Ahmed Nady (`231017908`) | Ahmed Ayman Abdel-Aziz (`231027592`) | Mohamed Emad Al-Deen (`231027556`) | Jana Amir Kamal (`231007567`)
 
 ---
 
@@ -148,10 +148,10 @@ All scenarios were first executed from identical initial conditions (`seed = 42`
 
 ![Intervention Event Timelines](../results/figures/fig3_event_timelines.png)
 
-### 6.2 Multi-Trial Monte Carlo Benchmark ($N = 30$ Trials per Scenario + $30$ Benign Flights)
-To account for stochastic launch jitter, 3D wind gusts, GNSS noise, radar measurement noise, and random packet drops, we executed **30 independent trials per scenario** (180 hostile trials + 30 benign commuter bypass trials = **210 simulated flights**, `base_seed = 1000`):
+### 6.2 Multi-Trial 30-Run Repeated Tests ($N = 30$ Runs per Scenario + 30 Normal Drones + 30 Flying Birds)
+To account for stochastic launch jitter, 3D wind gusts, GNSS noise, radar measurement noise, and random packet drops, we executed **30 independent repeated test runs per scenario** (180 hostile runs + 30 normal corridor drone runs + 30 flying bird flock runs = **240 simulated flights**, `base_seed = 1000`):
 
-| Modeled Scenario ($N=30$ Trials Each) | Mission Completion Rate (%) | Mission Disruption Rate (%) | Mean Decision Delay (s) | Mean 3D Path Deviation (m) | Mean Max $e(k)$ (m) | Safe Outcome Rate (%) |
+| Modeled Scenario ($N=30$ Runs Each) | Mission Completion Rate (%) | Mission Disruption Rate (%) | Mean Decision Delay (s) | Mean 3D Path Deviation (m) | Mean Max $e(k)$ (m) | Safe Outcome Rate (%) |
 | :--- | :-: | :-: | :-: | :-: | :-: | :-: |
 | **Baseline (No Counter-Action)** | **100.0%** | 0.0% | 0.40 | 0.00 | 4.19 | 100.0% |
 | **1. GNSS/GPS Spoofing** | 0.0% | **100.0%** | 0.40 | 94.13 | 269.87 | **100.0%** |
@@ -160,26 +160,20 @@ To account for stochastic launch jitter, 3D wind gusts, GNSS noise, radar measur
 | **4A. Unauth Command (Legacy)** | 0.0% | **100.0%** | 0.40 | 70.09 | 4.02 | **100.0%** |
 | **4B. Unauth Command (HMAC-Hardened)** | **100.0%** | **0.0%** | 0.40 | 0.00 | 4.19 | 100.0% |
 
-* **Rule-Based Threat Detector Labeled Accuracy:** Across 30 unauthorized intrusion flights and 30 benign commuter corridor flights (`mission_profile = "benign_bypass"`), the 3-frame kinematic confirmation filter achieved `TP = 30, FN = 0, TN = 30, FP = 0` (**0.0% False Positive Rate** and **0.0% False Negative Rate**).
-
-![Monte Carlo Performance Comparison](../results/figures/fig4_monte_carlo_comparison.png)
+![30-Run Repeated Tests Comparison](../results/figures/fig4_thirty_run_comparison.png)
 
 ---
 
-## 7. Optional Supervised Machine Learning Threat Classifier
+## 7. False-Alarm Verification: Normal Authorized Drones & Flying Birds (Bio-Radar Filter)
 
-To evaluate AI-assisted behavioral classification under heavier radar measurement noise and borderline perimeter traffic (Sections 7 & 8), we implemented a `RandomForestClassifier` (`src/safety_evaluation.py`) trained to classify early-approach flight windows ($t \in [12\text{ s}, 22\text{ s}]$) using six kinematic/telemetry features.
+To verify that defensive countermeasures never engage harmless airspace traffic (Sections 2 & 8), **Module 2 (`src/monitoring_module.py`)** combines two non-ML deterministic discrimination layers:
+1. **Bio-Radar Micro-Doppler & RF Emission Filter:** Distinguishes rotorcraft UAVs (`ROTOR_BLADE_FLASH` + active C2/RF telemetry) from biological flying wildlife such as birds (`BIO_WINGBEAT` + `NO_RF_EMISSION`).
+2. **3-Frame Inbound Kinematic Filter:** Confirms hostile intent only when a rotorcraft is within `245 m` of the Core, closing faster than `3.8 m/s`, aligned toward the Core (`cos θ > 0.62`), and above `4 m` for 3 consecutive frames.
 
-* **Anti-Leakage Dataset Partitioning:** 240 independent synthetic 3D flights (120 unauthorized intrusions, 120 borderline benign perimeter flights) were partitioned **at the flight level** via stratified splitting into:
-  * **Training Set (60%):** 144 flights
-  * **Validation Set (20%):** 48 flights (used to select `max_depth = 3`, achieving Validation F1 = `0.9787`)
-  * **Held-Out Test Set (20%):** 48 unseen flights
-* **Held-Out Test Set Performance (Simulated):**
-  * **Confusion Matrix:** `TN = 20`, `FP = 4`, `FN = 0`, `TP = 24`
-  * **Accuracy:** `91.67%` | **Precision:** `85.71%` | **Recall:** `100.00%` | **F1-Score:** `92.31%` | **False Positive Rate (FPR):** `16.67%`
-  * **Engineering Insight:** While the ML classifier achieves 100% recall on unseen noisy approach trajectories, its non-zero FPR (`16.67%`) on borderline commuter flights illustrates why our architecture pairs behavioral classification with a deterministic **Pre-Intervention 3D Safety & Perimeter Gate** before authorizing any counter-UAV action.
-
-![ML Classifier Confusion Matrix and Feature Importance](../results/figures/fig5_ml_classifier_evaluation.png)
+* **90-Run False-Alarm Evaluation (Simulated):**
+  * **Unauthorized Hostile UAVs (30 runs):** `30 / 30` caught (`100.0%` Recall, `0%` False Negative Rate).
+  * **Normal Authorized Corridor Drones (30 runs):** `0 / 30` false alarms (`0.0%` False Positive Rate).
+  * **Flying Bird Flocks / Wildlife (30 runs):** `0 / 30` false alarms (`0.0%` False Positive Rate).
 
 ---
 
@@ -205,15 +199,12 @@ This study designed, implemented, and quantitatively evaluated a five-module **3
 
 ## 10. Individual Contribution Statement
 
-Each of the eight (8) team members owned a dedicated codebase module and corresponding report/presentation section:
+Each of the five (5) team members owned a core system module, while Module 5 (`src/safety_evaluation.py`), the interactive 3D dashboard (`app.py`, `src/viewer_3d.py`), figure generation (`scripts/generate_all_outputs.py`), and final report/presentation integration were completed collaboratively across the team:
 
 | # | Student Full Name | Registration ID | Owned Codebase Files | Primary Responsibilities |
 | :-: | :--- | :---: | :--- | :--- |
 | **1** | Mohamed Ibrahim Abdel-Samee | `231017996` | `src/config.py`, `README.md` | 3D airspace geometry, restricted/safe/civilian zones, safety limits, scenario metadata, and project setup documentation. |
-| **2** | Amr Ahmed Nady | `231017908` | `src/uav_simulator.py` | Module 1: 3D Target UAV CPS Simulator (sensing, complementary navigation filter, C2 HMAC-SHA256 verifier, guidance/failsafe controller, 3D dynamics). |
+| **2** | Amr Ahmed Nady | `231017908` | `src/uav_simulator.py` | Module 1: 3D Target UAV CPS Simulator (sensing, complementary navigation filter, C2 HMAC-SHA256 verifier, guidance/failsafe controller, 3D dynamics, bio-flight). |
 | **3** | Ahmed Ayman Abdel-Aziz | `231027592` | `src/cyberattack_simulator.py` | Module 3: Offline synthetic cyberattack-effect injectors (GNSS Spoofing, Comm DoS, Replay Attack, Unauthorized Command). |
-| **4** | Mohamed Emad Al-Deen | `231027556` | `src/monitoring_module.py` | Module 2: Independent 3D radar reference tracking $\mathbf{p}_{\text{reference}}(k)$, position disagreement $e(k)$, and 3-frame threat confirmation filter. |
+| **4** | Mohamed Emad Al-Deen | `231027556` | `src/monitoring_module.py` | Module 2: Independent 3D radar reference tracking $\mathbf{p}_{\text{reference}}(k)$, Micro-Doppler bio-filter, position disagreement $e(k)$, and 3-frame threat confirmation. |
 | **5** | Jana Amir Kamal | `231007567` | `src/decision_module.py` | Module 4: 6-stage Counter-UAV Decision workflow, pre-intervention Civilian Corridor/altitude safety gate, outcome assessment, and event audit logging. |
-| **6** | `[Member 6 Name]` | `[ID 6]` | `src/safety_evaluation.py` | Module 5: 3D physical safety verification, $N=30$ Monte Carlo multi-trial benchmark, and supervised Random Forest Threat Classifier (60/20/20 split). |
-| **7** | `[Member 7 Name]` | `[ID 7]` | `app.py`, `src/viewer_3d.py` | Offline interactive 3D Tactical Airspace Viewer and Streamlit live demonstration dashboard. |
-| **8** | `[Member 8 Name]` | `[ID 8]` | `scripts/generate_all_outputs.py`, `docs/` | Reproducible experiment runner, 300-DPI 3D/2D figures, architecture & scenario flowcharts, Technical Report, and Presentation Deck integration. |

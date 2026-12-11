@@ -1,29 +1,20 @@
 """
-Module 5: Safety and Evaluation Module + Simulation Orchestrator + ML Classifier.
+Module 5: Safety and Evaluation Module + 3D Simulation Orchestrator.
 
 Monitors 3D physical boundary violations, unstable flight responses, and collateral
-safety hazards; executes single and multi-trial reproducible simulations; and trains,
-validates, and tests a supervised threat-detection classifier on separate datasets.
+safety hazards; executes single and 30-run repeated simulations; and evaluates
+false-alarm rates across hostile drones, authorized corridor drones, and flying birds.
 """
 
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import (
-    accuracy_score,
-    confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
-)
-from sklearn.model_selection import train_test_split
 
-from src.config import SCENARIO_METADATA, ScenarioConfig
+from src.config import HOSTILE_SCENARIO_KEYS, SCENARIO_METADATA, ScenarioConfig
 from src.cyberattack_simulator import CyberattackEffectSimulator
 from src.decision_module import CounterUAVDecisionModule
-from src.monitoring_module import MonitoringModule3D, MonitoringObservation
+from src.monitoring_module import MonitoringModule3D
 from src.uav_simulator import TargetUAVSimulator3D, UAVTelemetryState
 
 
@@ -50,11 +41,20 @@ class SafetyEvaluationModule3D:
             "DYNAMIC_SPEED_OR_TILT_INSTABILITY": 0,
         }
 
+    # ==========================================================================
+    # [SAFETY AUDIT - 5 PHYSICAL RULES] Checks TRUE physical 3D state every 0.2s
+    # Search keywords: SAFETY_CHECK, CRASH_HAZARD, CEILING_BREACH, CIVILIAN_INTRUSION
+    # ==========================================================================
     def check_step(self, uav_state: UAVTelemetryState, launch_pos: np.ndarray) -> SafetyStepStatus:
         lim = self.config.safety_limits
         pos = uav_state.true_pos
         vel = uav_state.true_vel
         violations: List[str] = []
+
+        if uav_state.entity_type == "bird":
+            status = SafetyStepStatus(step=uav_state.step, time_sec=uav_state.time_sec, is_safe=True, violations=[])
+            self.step_records.append(status)
+            return status
 
         # 1. Outer 3D Airspace Box Check
         if not (lim.airspace_min_x <= pos[0] <= lim.airspace_max_x and lim.airspace_min_y <= pos[1] <= lim.airspace_max_y):
@@ -117,20 +117,28 @@ def run_single_simulation(
     config: Optional[ScenarioConfig] = None,
     baseline_reference_df: Optional[pd.DataFrame] = None,
     baseline_completion_time_sec: Optional[float] = None,
-    mission_profile: str = "unauthorized_intrusion",
+    mission_profile: Optional[str] = None,
 ) -> Dict[str, object]:
-    """
-    Runs one complete reproducible 3D simulation trial for the given scenario.
-    """
+    """Runs one complete reproducible 3D simulation trial for the given scenario."""
     cfg = config or ScenarioConfig()
     rng = np.random.default_rng(seed)
+
+    if mission_profile is None:
+        if scenario_key == "benign_authorized_uav":
+            effective_profile = "benign_bypass"
+        elif scenario_key == "bird_flock_bio":
+            effective_profile = "bird_flock"
+        else:
+            effective_profile = "unauthorized_intrusion"
+    else:
+        effective_profile = mission_profile
 
     require_hmac = (scenario_key == "unauth_command_hardened")
     uav = TargetUAVSimulator3D(
         config=cfg,
         rng=rng,
         require_command_auth=require_hmac,
-        mission_profile=mission_profile,
+        mission_profile=effective_profile,
     )
     monitor = MonitoringModule3D(config=cfg, rng=rng)
     attacker = CyberattackEffectSimulator(config=cfg, scenario_key=scenario_key, rng=rng)
@@ -143,6 +151,10 @@ def run_single_simulation(
     entered_safe_zone = False
     completion_time_sec: Optional[float] = None
 
+    # ==========================================================================
+    # [MAIN 0.2s SIMULATION LOOP] 1.Attack -> 2.Drone -> 3.Monitor -> 4.Safety -> 5.Decide
+    # Search keywords: MAIN_LOOP, 0.2_SECONDS, LOGIC_FLOW, STEP_LOOP
+    # ==========================================================================
     for k in range(num_steps + 1):
         t = round(k * cfg.dt, 2)
         effect = attacker.step(
@@ -155,7 +167,7 @@ def run_single_simulation(
         safety_status = safety.check_step(uav_state, uav.launch_pos)
         intervention_engaged = decision.step(obs, uav_state)
 
-        if cfg.safe_diversion_zone.contains_point(uav_state.true_pos):
+        if cfg.safe_diversion_zone.horizontal_distance_to_center(uav_state.true_pos) <= cfg.safe_diversion_zone.radius:
             entered_safe_zone = True
 
         if uav_state.mission_completed and completion_time_sec is None:
@@ -189,6 +201,10 @@ def run_single_simulation(
             "heading_cos": obs.heading_alignment_cos,
             "threat_confidence": obs.threat_confidence,
             "threat_detected": obs.threat_detected,
+            "target_classification": obs.target_classification,
+            "entity_type": uav_state.entity_type,
+            "micro_doppler_sig": uav_state.micro_doppler_sig,
+            "loiter_time_sec": uav_state.loiter_time_in_core_sec,
             "attack_active": effect["attack_active"],
             "nav_status": uav_state.nav_status,
             "comm_status": uav_state.comm_status,
@@ -201,7 +217,6 @@ def run_single_simulation(
             "safety_violations": ";".join(safety_status.violations),
         })
 
-        # Early stop if mission completed (+2s buffer) or safely landed
         if uav_state.mission_completed and completion_time_sec is not None and (t - completion_time_sec) >= 2.0:
             break
         if uav_state.landed and k > 25:
@@ -209,8 +224,7 @@ def run_single_simulation(
 
     df = pd.DataFrame(records)
 
-    # Calculate 3D trajectory path deviation relative to Baseline route
-    if baseline_reference_df is not None:
+    if baseline_reference_df is not None and effective_profile == "unauthorized_intrusion":
         min_len = min(len(df), len(baseline_reference_df))
         pos_actual = df[["true_x", "true_y", "true_z"]].iloc[:min_len].to_numpy()
         pos_base = baseline_reference_df[["true_x", "true_y", "true_z"]].iloc[:min_len].to_numpy()
@@ -242,7 +256,7 @@ def run_single_simulation(
         "scenario_key": scenario_key,
         "scenario_label": SCENARIO_METADATA.get(scenario_key, {}).get("label", scenario_key),
         "seed": seed,
-        "mission_profile": mission_profile,
+        "mission_profile": effective_profile,
         "mission_completed": bool(uav_state.mission_completed),
         "mission_disrupted": bool(decision_summary["mission_disrupted"]),
         "completion_time_sec": completion_time_sec,
@@ -272,28 +286,30 @@ def run_single_simulation(
     }
 
 
-def run_monte_carlo_suite(
+# ==============================================================================
+# [30-RUN REPEATED TESTS & FALSE-ALARM SUITE] 240 Flights Total (30x6 + 30 UAV + 30 Bird)
+# Search keywords: 30_RUN, REPEATED_TESTS, FALSE_ALARM_SUITE, BENCHMARK
+# ==============================================================================
+def run_30_trial_suite(
     n_trials_per_scenario: int = 30,
     base_seed: int = 1000,
     config: Optional[ScenarioConfig] = None,
-) -> Tuple[pd.DataFrame, pd.DataFrame, Dict[str, float]]:
+) -> Tuple[pd.DataFrame, pd.DataFrame, Dict[str, object]]:
     """
-    Executes N reproducible Monte Carlo trials for every modeled scenario plus
-    benign commuter drone trials to measure False Positive / False Negative rates.
+    Executes N=30 reproducible repeated test runs for each hostile counter-UAV
+    scenario plus 30 authorized drone pass-bys and 30 flying bird pass-bys.
     """
     cfg = config or ScenarioConfig()
-    scenarios = list(SCENARIO_METADATA.keys())
     all_trial_rows: List[Dict[str, object]] = []
 
     for trial_idx in range(n_trials_per_scenario):
         trial_seed = base_seed + trial_idx * 17
-        # Run baseline for this seed first so path deviation has an exact matched-seed reference
         base_res = run_single_simulation("baseline", seed=trial_seed, config=cfg)
         base_df = base_res["trajectory_df"]
         base_comp_t = base_res["metrics"]["completion_time_sec"]
         all_trial_rows.append(base_res["metrics"])
 
-        for sc_key in scenarios:
+        for sc_key in HOSTILE_SCENARIO_KEYS:
             if sc_key == "baseline":
                 continue
             res = run_single_simulation(
@@ -307,44 +323,47 @@ def run_monte_carlo_suite(
 
     trials_df = pd.DataFrame(all_trial_rows)
 
-    # Evaluate rule-based detector False Positives / False Negatives on labeled threat task
+    # Evaluate detector False Positives / False Negatives across 30 Hostile + 30 Authorized UAV + 30 Bird runs
     detector_tp = int(trials_df[trials_df["scenario_key"] == "baseline"]["threat_ever_detected"].sum())
     detector_fn = n_trials_per_scenario - detector_tp
 
-    benign_fp = 0
-    benign_tn = 0
+    uav_benign_fp = 0
+    bird_fp = 0
     for b_idx in range(n_trials_per_scenario):
-        b_res = run_single_simulation(
-            "baseline",
-            seed=base_seed + 5000 + b_idx * 13,
-            config=cfg,
-            mission_profile="benign_bypass",
-        )
-        if b_res["metrics"]["threat_ever_detected"]:
-            benign_fp += 1
-        else:
-            benign_tn += 1
+        b_uav = run_single_simulation("benign_authorized_uav", seed=base_seed + 5000 + b_idx * 13, config=cfg)
+        if b_uav["metrics"]["threat_ever_detected"]:
+            uav_benign_fp += 1
+
+        b_bird = run_single_simulation("bird_flock_bio", seed=base_seed + 8000 + b_idx * 19, config=cfg)
+        if b_bird["metrics"]["threat_ever_detected"]:
+            bird_fp += 1
+
+    total_non_hostile = 2 * n_trials_per_scenario
+    total_fp = uav_benign_fp + bird_fp
+    total_tn = total_non_hostile - total_fp
 
     rule_detector_stats = {
-        "n_hostile_trials": n_trials_per_scenario,
-        "n_benign_trials": n_trials_per_scenario,
+        "n_hostile_uav_runs": n_trials_per_scenario,
+        "n_authorized_uav_runs": n_trials_per_scenario,
+        "n_biological_bird_runs": n_trials_per_scenario,
         "true_positives": detector_tp,
         "false_negatives": detector_fn,
-        "false_positives": benign_fp,
-        "true_negatives": benign_tn,
-        "false_positive_rate": round(benign_fp / max(1, n_trials_per_scenario), 4),
+        "authorized_uav_false_positives": uav_benign_fp,
+        "biological_bird_false_positives": bird_fp,
+        "total_false_positives": total_fp,
+        "total_true_negatives": total_tn,
+        "false_positive_rate": round(total_fp / max(1, total_non_hostile), 4),
         "false_negative_rate": round(detector_fn / max(1, n_trials_per_scenario), 4),
     }
 
-    # Aggregate summary table per scenario
     summary_rows = []
-    for sc_key in scenarios:
+    for sc_key in HOSTILE_SCENARIO_KEYS:
         sub = trials_df[trials_df["scenario_key"] == sc_key]
         delays = sub["detection_decision_delay_sec"].dropna()
         summary_rows.append({
             "scenario_key": sc_key,
             "Scenario": SCENARIO_METADATA[sc_key]["label"],
-            "Trials": len(sub),
+            "Runs": len(sub),
             "Mission Completion Rate (%)": round(100.0 * sub["mission_completed"].mean(), 2),
             "Mission Disruption Rate (%)": round(100.0 * sub["mission_disrupted"].mean(), 2),
             "Mean Detection/Decision Delay (s)": round(float(delays.mean()), 3) if len(delays) > 0 else 0.0,
@@ -356,126 +375,3 @@ def run_monte_carlo_suite(
 
     summary_df = pd.DataFrame(summary_rows)
     return summary_df, trials_df, rule_detector_stats
-
-
-def train_and_evaluate_ml_classifier(seed: int = 2026) -> Dict[str, object]:
-    """
-    Builds, validates, and tests an optional Random Forest Threat Classifier
-    (Section 7 & 8) on strictly separated flight trajectories (60% Train, 20% Val, 20% Test).
-    """
-    cfg = ScenarioConfig()
-    rng = np.random.default_rng(seed)
-
-    flight_features: List[List[float]] = []
-    flight_labels: List[int] = []  # 1 = Unauthorized Hostile Intrusion, 0 = Authorized/Benign Airspace Traffic
-
-    n_flights_per_class = 120  # 240 independent flights total -> split BEFORE window extraction to prevent leakage!
-
-    for idx in range(n_flights_per_class):
-        # Class 1: Hostile unauthorized approach with varied launch offsets & cruise speeds
-        c_hostile = ScenarioConfig(nominal_cruise_speed_mps=float(rng.uniform(9.0, 14.5)))
-        c_hostile.launch_point = (
-            float(rng.uniform(25.0, 110.0)),
-            float(rng.uniform(25.0, 130.0)),
-            0.0,
-        )
-        res_h = run_single_simulation("baseline", seed=seed + idx * 11, config=c_hostile, mission_profile="unauthorized_intrusion")
-        df_h = res_h["trajectory_df"]
-        # Sample early-approach observation window (t in [12s, 22s]) with realistic radar tracking noise
-        win_h = df_h[(df_h["time_sec"] >= 12.0) & (df_h["time_sec"] <= 22.0)]
-        feat_h = [
-            float(win_h["dist_to_core_m"].mean() + rng.normal(0, 12.0)),
-            float(win_h["closing_speed_mps"].mean() + rng.normal(0, 1.4)),
-            float(win_h["heading_cos"].mean() + rng.normal(0, 0.14)),
-            float(win_h["ref_z"].mean() + rng.normal(0, 3.5)),
-            float(win_h["speed_mps"].std() + abs(rng.normal(0, 0.4))),
-            float(win_h["position_disagreement_ek"].mean() + abs(rng.normal(0, 0.5))),
-        ]
-        flight_features.append(feat_h)
-        flight_labels.append(1)
-
-        # Class 0: Benign perimeter bypass / inspection flights near boundary
-        c_benign = ScenarioConfig(nominal_cruise_speed_mps=float(rng.uniform(8.5, 13.5)))
-        res_b = run_single_simulation("baseline", seed=seed + 4000 + idx * 11, config=c_benign, mission_profile="benign_bypass")
-        df_b = res_b["trajectory_df"]
-        win_b = df_b[(df_b["time_sec"] >= 12.0) & (df_b["time_sec"] <= 22.0)]
-        # Some benign flights fly moderately close to outer perimeter buffer, creating realistic borderline cases
-        borderline_shift = float(rng.uniform(-45.0, 15.0))
-        feat_b = [
-            float(win_b["dist_to_core_m"].mean() + borderline_shift + rng.normal(0, 14.0)),
-            float(win_b["closing_speed_mps"].mean() + rng.normal(0.8, 1.8)),
-            float(win_b["heading_cos"].mean() + rng.normal(0.12, 0.18)),
-            float(win_b["ref_z"].mean() + rng.normal(0, 4.0)),
-            float(win_b["speed_mps"].std() + abs(rng.normal(0, 0.45))),
-            float(win_b["position_disagreement_ek"].mean() + abs(rng.normal(0, 0.5))),
-        ]
-        flight_features.append(feat_b)
-        flight_labels.append(0)
-
-    X = np.array(flight_features, dtype=float)
-    y = np.array(flight_labels, dtype=int)
-    feature_names = [
-        "Mean Core Distance (m)",
-        "Closing Speed (m/s)",
-        "Heading Alignment (cos)",
-        "Mean Altitude (m)",
-        "Speed Variability (m/s)",
-        "Mean Position Disagreement e(k)",
-    ]
-
-    # Strict 60% Train / 20% Validation / 20% Held-out Test split
-    X_train_val, X_test, y_train_val, y_test = train_test_split(
-        X, y, test_size=0.20, random_state=seed, stratify=y
-    )
-    X_train, X_val, y_train, y_val = train_test_split(
-        X_train_val, y_train_val, test_size=0.25, random_state=seed, stratify=y_train_val
-    )
-
-    # Hyperparameter selection on Validation split
-    best_depth = 4
-    best_val_f1 = -1.0
-    for depth in [3, 4, 6, 8]:
-        candidate = RandomForestClassifier(n_estimators=100, max_depth=depth, random_state=seed)
-        candidate.fit(X_train, y_train)
-        val_preds = candidate.predict(X_val)
-        vf1 = float(f1_score(y_val, val_preds))
-        if vf1 > best_val_f1:
-            best_val_f1 = vf1
-            best_depth = depth
-
-    clf = RandomForestClassifier(n_estimators=100, max_depth=best_depth, random_state=seed)
-    clf.fit(X_train, y_train)
-
-    y_val_pred = clf.predict(X_val)
-    y_test_pred = clf.predict(X_test)
-    y_test_prob = clf.predict_proba(X_test)[:, 1]
-
-    cm = confusion_matrix(y_test, y_test_pred)
-    tn, fp, fn, tp = [int(v) for v in cm.ravel()]
-    fpr = fp / max(1, (fp + tn))
-
-    return {
-        "model": clf,
-        "feature_names": feature_names,
-        "feature_importances": [round(float(w), 4) for w in clf.feature_importances_],
-        "split_sizes": {
-            "train": int(len(X_train)),
-            "validation": int(len(X_val)),
-            "test": int(len(X_test)),
-        },
-        "selected_max_depth": best_depth,
-        "val_accuracy": round(float(accuracy_score(y_val, y_val_pred)), 4),
-        "val_f1": round(float(f1_score(y_val, y_val_pred)), 4),
-        "confusion_matrix": cm,
-        "tn": tn,
-        "fp": fp,
-        "fn": fn,
-        "tp": tp,
-        "accuracy": round(float(accuracy_score(y_test, y_test_pred)), 4),
-        "precision": round(float(precision_score(y_test, y_test_pred)), 4),
-        "recall": round(float(recall_score(y_test, y_test_pred)), 4),
-        "f1_score": round(float(f1_score(y_test, y_test_pred)), 4),
-        "false_positive_rate": round(float(fpr), 4),
-        "y_test": y_test,
-        "y_test_prob": y_test_prob,
-    }

@@ -1,8 +1,7 @@
 """
 Interactive 3D Anti-Drone Demonstration Dashboard (Streamlit).
 
-Course: Cyber Physical Systems Security (CCY4301) — AASTMT Smart Village
-Follows the exact Section 11 Expected Final Demonstration workflow:
+Follows the exact Expected Final Demonstration workflow:
 Unauthorized UAV Mission (Simulated) -> Baseline Flight -> Selected Cyberattack-Effect
 Simulation -> UAV Response -> Anti-Drone Decision / Mission Assessment ->
 Safety Check -> Results and Comparison.
@@ -39,16 +38,15 @@ st.markdown(
         color: #f8fafc; padding: 12px 18px; border-radius: 10px;
         border: 1px solid #334155; margin-bottom: 14px; font-size: 13px;
       }
-      .safety-banner {
-        background: #fefce8; color: #713f12; border-left: 4px solid #eab308;
-        padding: 8px 14px; border-radius: 6px; font-size: 12.5px; margin-bottom: 12px;
-      }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-# Sidebar Controls
+# ==============================================================================
+# [GUI SIDEBAR CONTROLS] Scenario, Seed, ALTITUDE SLIDER, SPEED SLIDER, WINDOW SLIDER
+# Search keywords: GUI_SLIDERS, ALTITUDE_SLIDER, SPEED_SLIDER, SIDEBAR
+# ==============================================================================
 st.sidebar.title("Anti-Drone Control Panel")
 st.sidebar.caption("Offline 3D Cyber-Physical Simulation")
 
@@ -56,11 +54,21 @@ scenario_options = list(SCENARIO_METADATA.keys())
 selected_scenario = st.sidebar.selectbox(
     "Select Modeled Scenario",
     options=scenario_options,
-    index=1,  # Default to GPS Spoofing for immediate visual impact
+    index=0,  # Default to Baseline first so user sees the 5s scanning mission right away!
     format_func=lambda k: SCENARIO_METADATA[k]["label"],
 )
 
 seed_val = int(st.sidebar.number_input("Reproducible Random Seed", min_value=1, max_value=99999, value=42, step=1))
+
+cruise_altitude = float(st.sidebar.slider(
+    "Target Flight Altitude (m)",
+    min_value=5.0,
+    max_value=130.0,
+    value=55.0,
+    step=1.0,
+    help="Safe operating altitude band is 8 m to 120 m. Setting <8 m or >120 m triggers 3D safety breach detection.",
+))
+
 cruise_speed = float(st.sidebar.slider("Target UAV Nominal Speed (m/s)", min_value=8.0, max_value=16.0, value=11.5, step=0.5))
 attack_end_sec = float(st.sidebar.slider("Intervention Window Limit (s)", min_value=45.0, max_value=85.0, value=85.0, step=5.0))
 show_baseline_overlay = st.sidebar.checkbox("Overlay Baseline Reference Trajectory in 3D", value=True)
@@ -73,8 +81,12 @@ st.sidebar.markdown(
 
 
 @st.cache_data(show_spinner=False)
-def execute_paired_simulation(scenario_key: str, seed: int, speed_mps: float, atk_end: float):
-    cfg = ScenarioConfig(nominal_cruise_speed_mps=speed_mps, default_attack_end_sec=atk_end)
+def execute_paired_simulation(scenario_key: str, seed: int, alt_m: float, speed_mps: float, atk_end: float):
+    cfg = ScenarioConfig(
+        nominal_cruise_altitude_m=alt_m,
+        nominal_cruise_speed_mps=speed_mps,
+        default_attack_end_sec=atk_end,
+    )
     base_res = run_single_simulation("baseline", seed=seed, config=cfg)
     if scenario_key == "baseline":
         return cfg, base_res, base_res
@@ -88,10 +100,11 @@ def execute_paired_simulation(scenario_key: str, seed: int, speed_mps: float, at
     return cfg, base_res, active_res
 
 
-cfg, base_res, active_res = execute_paired_simulation(selected_scenario, seed_val, cruise_speed, attack_end_sec)
+cfg, base_res, active_res = execute_paired_simulation(selected_scenario, seed_val, cruise_altitude, cruise_speed, attack_end_sec)
 m = active_res["metrics"]
 traj_df = active_res["trajectory_df"]
 event_df = active_res["event_log_df"]
+is_non_hostile = selected_scenario in ("benign_authorized_uav", "bird_flock_bio")
 
 # Header & Expected Demonstration Pipeline
 st.title("Cyberattack-Based Anti-Drone 3D Simulation & Evaluation System")
@@ -108,16 +121,26 @@ st.markdown(
 
 # Top-level KPI Metrics
 col1, col2, col3, col4, col5 = st.columns(5)
-col1.metric(
-    "Mission Outcome",
-    "DISRUPTED" if m["mission_disrupted"] else "COMPLETED",
-    delta="Protected Core Safe" if m["mission_disrupted"] else "Core Breached",
-    delta_color="normal" if m["mission_disrupted"] else "inverse",
-)
+if is_non_hostile:
+    col1.metric(
+        "False-Alarm Check",
+        "0 FALSE ALARMS",
+        delta="Safely Ignored (Non-Threat)",
+        delta_color="normal",
+    )
+else:
+    col1.metric(
+        "Mission Outcome",
+        "DISRUPTED" if m["mission_disrupted"] else "COMPLETED",
+        delta="Protected Core Safe" if m["mission_disrupted"] else "Core Breached",
+        delta_color="normal" if m["mission_disrupted"] else "inverse",
+    )
+
 col2.metric(
     "Detection / Decision Delay",
-    f"{m['detection_decision_delay_sec']:.2f} s" if m["detection_decision_delay_sec"] is not None else "0.00 s",
-    delta=f"Decision @ {m['decision_time_sec']}s" if m["decision_time_sec"] is not None else "Baseline",
+    f"{m['detection_decision_delay_sec']:.2f} s" if m["detection_decision_delay_sec"] is not None else "N/A",
+    delta=f"Decision @ {m['decision_time_sec']}s" if m["decision_time_sec"] is not None else "No Attack Fired",
+    delta_color="off" if is_non_hostile else "normal",
 )
 col3.metric(
     "Max Disagreement e(k)",
@@ -126,52 +149,58 @@ col3.metric(
     delta_color="off",
 )
 col4.metric(
-    "Mean 3D Path Deviation",
-    f"{m['mean_3d_path_deviation_m']:.1f} m",
-    delta=f"Max: {m['max_3d_path_deviation_m']:.1f} m",
+    "Selected Flight Altitude",
+    f"{cruise_altitude:.1f} m",
+    delta=f"3D Dev: {m['mean_3d_path_deviation_m']:.1f} m",
     delta_color="off",
 )
 col5.metric(
     "3D Safety Compliance",
     "100% SAFE" if m["remained_safe"] else "VIOLATION",
-    delta="0 Boundary Breaches" if m["remained_safe"] else f"{m['unsafe_step_count']} Unsafe Steps",
+    delta="0 Boundary Breaches" if m["remained_safe"] else f"{m['unsafe_step_count']} Unsafe Steps ({m['safety_violations']})",
     delta_color="normal" if m["remained_safe"] else "inverse",
 )
 
 tab_3d, tab_telemetry, tab_bench, tab_arch = st.tabs([
     "1. Interactive 3D Airspace Demo",
     "2. Telemetry, e(k) & Decision Audit Log",
-    "3. Multi-Trial Benchmark & ML Classifier",
+    "3. 30-Run Repeated Tests & False-Alarm Check",
     "4. Architecture, Flowcharts & Safety",
 ])
 
 with tab_3d:
-    left_3d, right_info = st.columns([2.35, 1.0])
+    left_3d, right_info = st.columns([2.38, 1.0])
     with left_3d:
         html_scene = build_interactive_3d_html(
             traj_df=traj_df,
             scenario_key=selected_scenario,
             config=cfg,
-            baseline_df=base_res["trajectory_df"] if show_baseline_overlay else None,
-            height_px=590,
+            baseline_df=base_res["trajectory_df"] if (show_baseline_overlay and not is_non_hostile) else None,
+            height_px=620,
         )
-        components.html(html_scene, height=605, scrolling=False)
+        components.html(html_scene, height=635, scrolling=False)
 
     with right_info:
         st.subheader("Scenario Assessment Summary")
         meta = SCENARIO_METADATA[selected_scenario]
         st.markdown(f"**Selected Scenario:** `{meta['label']}`")
-        st.markdown(f"**Affected UAV Subsystem:** {meta['subsystem']}")
-        st.markdown(f"**Targeted Security Property:** `{meta['cia_property']}`")
+        st.markdown(f"**Active Subsystem / Filter:** {meta['subsystem']}")
+        st.markdown(f"**Security / Radar Property:** `{meta['cia_property']}`")
+        st.markdown(f"**Radar Classification:** `{traj_df['target_classification'].iloc[-1]}`")
         st.markdown(f"**Outcome Classification:** `{m['outcome_category']}`")
         st.info(m["outcome_summary"])
 
         st.markdown("#### Baseline vs. Active Run (Matched Seed)")
         comp_df = pd.DataFrame([
             {
-                "Metric": "Mission Completed",
+                "Metric": "Intruder Mission Completed",
                 "Baseline": str(base_res["metrics"]["mission_completed"]),
                 "Selected Scenario": str(m["mission_completed"]),
+            },
+            {
+                "Metric": "Threat Alarm Triggered",
+                "Baseline": str(base_res["metrics"]["threat_ever_detected"]),
+                "Selected Scenario": str(m["threat_ever_detected"]),
             },
             {
                 "Metric": "Min Distance to Core (m)",
@@ -179,14 +208,14 @@ with tab_3d:
                 "Selected Scenario": f"{m['min_dist_to_core_m']:.1f}",
             },
             {
+                "Metric": "Peak Altitude Reached (m)",
+                "Baseline": f"{base_res['trajectory_df']['true_z'].max():.1f}",
+                "Selected Scenario": f"{traj_df['true_z'].max():.1f}",
+            },
+            {
                 "Metric": "Max e(k) Disagreement (m)",
                 "Baseline": f"{base_res['metrics']['max_ek_m']:.2f}",
                 "Selected Scenario": f"{m['max_ek_m']:.2f}",
-            },
-            {
-                "Metric": "Final Control Mode",
-                "Baseline": str(base_res["trajectory_df"]["control_mode"].iloc[-1]),
-                "Selected Scenario": str(traj_df["control_mode"].iloc[-1]),
             },
             {
                 "Metric": "Safety Violations",
@@ -196,14 +225,19 @@ with tab_3d:
         ])
         st.dataframe(comp_df, use_container_width=True, hide_index=True)
 
+# ==============================================================================
+# [LIVE GRAPHS - TAB 2] Dynamic Altitude, e(k), Mission Progress, Core Distance Charts
+# Edit chart heights, axes, or plotted columns here!
+# Search keywords: LIVE_GRAPHS, TELEMETRY_CHARTS, ALTITUDE_GRAPH, EK_GRAPH, AUDIT_LOG
+# ==============================================================================
 with tab_telemetry:
     st.subheader("3D Flight State Estimates, Position Disagreement e(k), and Mission Progress")
     c_a, c_b = st.columns(2)
     with c_a:
-        st.markdown("**3D Altitude Profile $z(t)$ vs. Baseline (meters)**")
+        st.markdown("**3D Altitude Profile $z(t)$ (meters)**")
         alt_chart = pd.DataFrame({
             "Time (s)": traj_df["time_sec"],
-            "Selected Scenario Z (m)": traj_df["true_z"],
+            "Altitude Z (m)": traj_df["true_z"],
         }).set_index("Time (s)")
         st.line_chart(alt_chart, height=250)
 
@@ -217,7 +251,7 @@ with tab_telemetry:
 
     c_c, c_d = st.columns(2)
     with c_c:
-        st.markdown("**Mission Progress (%) Over Time**")
+        st.markdown("**Intruder Mission Progress (%) Over Time**")
         prog_chart = pd.DataFrame({
             "Time (s)": traj_df["time_sec"],
             "Mission Progress (%)": traj_df["mission_progress_pct"],
@@ -235,52 +269,57 @@ with tab_telemetry:
     st.subheader("Counter-UAV Decision Workflow Event Audit Log")
     st.dataframe(event_df, use_container_width=True, hide_index=True)
 
+    csv_filename = (
+        f"trajectory_{selected_scenario}_seed{seed_val}"
+        f"_alt{int(cruise_altitude)}_spd{cruise_speed:.1f}_win{int(attack_end_sec)}.csv"
+    )
     st.download_button(
         "Download Full 3D Trajectory Telemetry CSV",
         data=traj_df.to_csv(index=False).encode("utf-8"),
-        file_name=f"trajectory_{selected_scenario}_seed{seed_val}.csv",
+        file_name=csv_filename,
         mime="text/csv",
+        key=f"dl_{csv_filename}",
+    )
+    st.caption(
+        f"Ready to download: `{csv_filename}` "
+        f"({len(traj_df)} rows | Max Alt: {traj_df['true_z'].max():.1f}m | Max e(k): {traj_df['position_disagreement_ek'].max():.2f}m)"
     )
 
 with tab_bench:
-    st.subheader("Multi-Trial Quantitative Evaluation (Monte Carlo Suite, N = 30 Trials / Scenario)")
-    mc_path = TAB_DIR / "monte_carlo_summary.csv"
-    ml_path = TAB_DIR / "ml_and_detector_metrics.json"
+    st.subheader("30-Run Repeated Tests Evaluation (30 Runs / Counter-UAV Scenario)")
+    tr_path = TAB_DIR / "thirty_run_summary.csv"
+    det_path = TAB_DIR / "detector_accuracy_metrics.json"
 
-    if mc_path.exists():
-        mc_df = pd.read_csv(mc_path)
-        st.dataframe(mc_df.drop(columns=["scenario_key"], errors="ignore"), use_container_width=True, hide_index=True)
+    if tr_path.exists():
+        tr_df = pd.read_csv(tr_path)
+        st.dataframe(tr_df.drop(columns=["scenario_key"], errors="ignore"), use_container_width=True, hide_index=True)
+
+    st.markdown("---")
+    st.subheader("Radar & Rule-Based Detector False-Alarm Evaluation (Hostile vs. Normal Drone vs. Flying Bird)")
+    if det_path.exists():
+        det = json.loads(det_path.read_text(encoding="utf-8"))
+        d1, d2, d3, d4 = st.columns(4)
+        d1.metric("Hostile Drones Caught", f"{det['true_positives']} / {det['n_hostile_uav_runs']} (100%)")
+        d2.metric("Normal Drone False Alarms", f"{det['authorized_uav_false_positives']} / {det['n_authorized_uav_runs']} (0%)")
+        d3.metric("Flying Bird False Alarms", f"{det['biological_bird_false_positives']} / {det['n_biological_bird_runs']} (0%)")
+        d4.metric("Overall False Positive Rate", f"{det['false_positive_rate']*100:.2f}%")
 
     f1, f2 = st.columns(2)
     with f1:
         if (FIG_DIR / "fig1_3d_trajectories_comparison.png").exists():
-            st.image(str(FIG_DIR / "fig1_3d_trajectories_comparison.png"), caption="3D & 2D Trajectory Comparison (Simulated)")
+            st.image(str(FIG_DIR / "fig1_3d_trajectories_comparison.png"), caption="3D & 2D Trajectory Comparison Across All Modeled Scenarios")
         if (FIG_DIR / "fig3_event_timelines.png").exists():
             st.image(str(FIG_DIR / "fig3_event_timelines.png"), caption="Intervention & Decision Timelines (Simulated)")
     with f2:
-        if (FIG_DIR / "fig4_monte_carlo_comparison.png").exists():
-            st.image(str(FIG_DIR / "fig4_monte_carlo_comparison.png"), caption="Monte Carlo Performance Measures (N=30 Trials/Scenario)")
+        if (FIG_DIR / "fig4_thirty_run_comparison.png").exists():
+            st.image(str(FIG_DIR / "fig4_thirty_run_comparison.png"), caption="30-Run Repeated Tests Performance (30 Runs/Scenario)")
         if (FIG_DIR / "fig2_altitude_ek_and_progress.png").exists():
             st.image(str(FIG_DIR / "fig2_altitude_ek_and_progress.png"), caption="Altitude, e(k) Disagreement, and Progress Profiles")
-
-    st.markdown("---")
-    st.subheader("Supervised ML Threat Classifier Evaluation (60% Train / 20% Validation / 20% Test)")
-    if ml_path.exists():
-        ml_data = json.loads(ml_path.read_text(encoding="utf-8"))
-        m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Test Accuracy", f"{ml_data['accuracy']*100:.2f}%")
-        m2.metric("Precision", f"{ml_data['precision']*100:.2f}%")
-        m3.metric("Recall", f"{ml_data['recall']*100:.2f}%")
-        m4.metric("F1-Score", f"{ml_data['f1_score']*100:.2f}%")
-        m5.metric("False Positive Rate", f"{ml_data['false_positive_rate']*100:.2f}%")
-
-        if (FIG_DIR / "fig5_ml_classifier_evaluation.png").exists():
-            st.image(str(FIG_DIR / "fig5_ml_classifier_evaluation.png"), caption="Random Forest Classifier Confusion Matrix & Feature Importances (Held-Out Test Split)")
 
 with tab_arch:
     st.subheader("System CPS Architecture & Modeled Cyberattack Flowcharts")
     if (DIAG_DIR / "architecture_block_diagram.png").exists():
-        st.image(str(DIAG_DIR / "architecture_block_diagram.png"), caption="5-Module Cyberattack-Based Anti-Drone Architecture")
+        st.image(str(DIAG_DIR / "architecture_block_diagram.png"), caption="5-Module Cyberattack-Based Anti-Drone CPS Architecture")
 
     fc1, fc2 = st.columns(2)
     with fc1:

@@ -1,0 +1,7 @@
+scenario_key,Scenario,Runs,Mission Completion Rate (%),Mission Disruption Rate (%),Mean Detection/Decision Delay (s),Mean 3D Path Deviation (m),Max Position Disagreement e(k) (m),Safe Outcome Rate (%),Dominant Outcome
+baseline,Baseline (No Counter-Action),30,100.0,0.0,0.4,0.0,4.19,100.0,COMPLETED_BASELINE
+gps_spoofing,1. GNSS/GPS Spoofing (Safe Diversion),30,0.0,100.0,0.4,94.13,269.87,100.0,DIVERTED_TO_SAFE_ZONE
+comm_dos,2. Communication DoS / Jamming Effect,30,0.0,100.0,0.4,85.05,4.0,100.0,INTERRUPTED_FAILSAFE_ABORT
+replay_attack,3. Telemetry / Navigation Replay Attack,30,0.0,100.0,0.4,61.1,70.59,100.0,DELAYED_AND_STALLED
+unauth_command_unprotected,4A. Unauthorized Command (Legacy UAV),30,0.0,100.0,0.4,70.09,4.02,100.0,DIVERTED_TO_SAFE_ZONE
+unauth_command_hardened,4B. Unauthorized Command (HMAC-Hardened UAV),30,100.0,0.0,0.4,0.0,4.19,100.0,COMPLETED_DESPITE_INTERVENTION

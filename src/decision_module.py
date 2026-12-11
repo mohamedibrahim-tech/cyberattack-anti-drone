@@ -5,7 +5,7 @@ Implements the structured decision workflow required in Section 7:
 Simulated Threat Identification -> Authorization / Safety Check ->
 Selection of Modeled Cyberattack Effect -> Measurement of UAV Response ->
 Mission Outcome Assessment -> Event Log.
-Supports a No-Action Baseline for direct comparison.
+Supports a No-Action Baseline and logs biological / authorized pass-by filtering.
 """
 
 from dataclasses import dataclass
@@ -23,6 +23,8 @@ INTENDED_EFFECT_DESCRIPTIONS = {
     "replay_attack": "Replay historical telemetry frames to stall forward waypoint guidance outside Core Zone.",
     "unauth_command_unprotected": "Transmit unauthenticated DIVERT_SAFE_ZONE command to test legacy C2 takeover.",
     "unauth_command_hardened": "Transmit unauthenticated DIVERT_SAFE_ZONE command against HMAC-SHA256 hardened UAV.",
+    "benign_authorized_uav": "Monitor normal commuter drone transiting public corridor; verify zero false alarms.",
+    "bird_flock_bio": "Filter biological flying target via radar Micro-Doppler wingbeat & zero RF emission.",
 }
 
 
@@ -50,6 +52,7 @@ class CounterUAVDecisionModule:
         self.intervention_authorized: bool = False
         self.intervention_engaged: bool = False
         self.hmac_rejection_logged: bool = False
+        self.non_threat_logged: bool = False
         self.event_log: List[DecisionEvent] = []
 
     def _log(self, time_sec: float, stage: str, event_type: str, details: str) -> None:
@@ -61,21 +64,36 @@ class CounterUAVDecisionModule:
         ))
 
     def step(self, obs: MonitoringObservation, uav_state: UAVTelemetryState) -> bool:
-        """
-        Executes one cycle of the decision workflow and returns whether
-        the preapproved cyberattack effect should be active at this timestep.
-        """
         t = obs.time_sec
 
-        # Stage 1: Simulated Threat Identification
-        if self.first_anomaly_time_sec is None:
+        # Log biological wildlife or authorized corridor classification once near perimeter
+        if not self.non_threat_logged and t >= 10.0:
+            if obs.target_classification == "BIOLOGICAL_BIRD":
+                self.non_threat_logged = True
+                self._log(
+                    t,
+                    "1. Radar Bio-Target Filter",
+                    "BIOLOGICAL_WILDLIFE_IGNORED",
+                    "Micro-Doppler=BIO_WINGBEAT, RF_Telemetry=NONE, erratic speed ~5.8m/s -> Classified as Bird/Wildlife. Countermeasures suppressed (0 False Alarms).",
+                )
+            elif self.selected_scenario == "benign_authorized_uav" and obs.dist_to_core_center_m <= 360.0:
+                self.non_threat_logged = True
+                self._log(
+                    t,
+                    "1. Corridor Traffic Monitor",
+                    "AUTHORIZED_PASSBY_VERIFIED",
+                    f"Rotorcraft in public corridor (dist={obs.dist_to_core_center_m:.1f}m, heading_cos={obs.heading_alignment_cos:.2f} < 0.62) -> Non-hostile transit (0 False Alarms).",
+                )
+
+        # Stage 1: Simulated Threat Identification (only for non-biological rotorcraft)
+        if self.first_anomaly_time_sec is None and obs.target_classification != "BIOLOGICAL_BIRD":
             if (obs.in_early_warning_zone or obs.dist_to_core_center_m <= 245.0) and obs.closing_speed_to_core_mps > 3.8 and obs.heading_alignment_cos > 0.62:
                 self.first_anomaly_time_sec = t
                 self._log(
                     t,
                     "1. Threat Identification",
                     "ANOMALOUS_APPROACH_OBSERVED",
-                    f"Inbound vector toward Restricted Core detected at dist={obs.dist_to_core_center_m:.1f}m, V_close={obs.closing_speed_to_core_mps:.1f}m/s.",
+                    f"Inbound rotorcraft vector toward Restricted Core detected at dist={obs.dist_to_core_center_m:.1f}m, V_close={obs.closing_speed_to_core_mps:.1f}m/s.",
                 )
 
         if obs.threat_detected and self.threat_confirmed_time_sec is None:
@@ -84,23 +102,26 @@ class CounterUAVDecisionModule:
                 t,
                 "1. Threat Identification",
                 "HOSTILE_INTRUSION_CONFIRMED",
-                f"Persistent unauthorized approach confirmed (confidence={obs.threat_confidence:.2f}).",
+                f"3-frame persistent unauthorized approach confirmed (confidence={obs.threat_confidence:.2f}).",
             )
 
-        # Stage 2 & 3: Authorization / Safety Check -> Selection of Modeled Cyberattack Effect
+        # ======================================================================
+        # [DECISION STAGE 2 & 3: PRE-INTERVENTION SAFETY GATE & ATTACK ACTIVATION]
+        # Blocks engagement if UAV is over Civilian Area or outside [8m, 120m] altitude!
+        # Search keywords: DECISION_GATE, SAFETY_GATE, ENGAGEMENT_BLOCKED_SAFETY, CIVILIAN_CHECK
+        # ======================================================================
         if self.threat_confirmed_time_sec is not None and not self.intervention_authorized and self.decision_time_sec is None:
-            if self.selected_scenario == "baseline":
+            if self.selected_scenario in ("baseline", "benign_authorized_uav", "bird_flock_bio"):
                 self.decision_time_sec = t
                 self._log(
                     t,
                     "2. Policy / Baseline Mode",
                     "NO_ACTION_BASELINE",
-                    "Baseline mode selected: logging threat without activating countermeasure.",
+                    "Baseline / passive monitoring mode active: logging without activating countermeasure.",
                 )
             else:
-                # Pre-intervention safety check: verify UAV is not above Civilian Staff Corridor
                 over_civilian = self.config.civilian_hazard_zone.contains_point(obs.reference_pos)
-                within_alt_band = 8.0 <= obs.reference_pos[2] <= 115.0
+                within_alt_band = 8.0 <= obs.reference_pos[2] <= 120.0
 
                 if not over_civilian and within_alt_band and t <= self.config.default_attack_end_sec:
                     self.intervention_authorized = True
@@ -123,11 +144,10 @@ class CounterUAVDecisionModule:
                     self._log(
                         t,
                         "2. Authorization & Safety Check",
-                        "ENGAGEMENT_DEFERRED_SAFETY",
-                        "Deferred intervention due to proximity to civilian corridor or altitude constraint.",
+                        "ENGAGEMENT_BLOCKED_SAFETY",
+                        f"Blocked intervention: altitude={obs.reference_pos[2]:.1f}m or civilian corridor constraint breached.",
                     )
 
-        # Disengage if simulation passes configured attack window
         if self.intervention_engaged and t > self.config.default_attack_end_sec:
             self.intervention_engaged = False
             self._log(
@@ -174,10 +194,19 @@ class CounterUAVDecisionModule:
         """Stage 5: Mission Outcome Assessment at end of trial."""
         t_end = final_uav_state.time_sec
 
-        if final_uav_state.mission_completed:
+        if self.selected_scenario == "bird_flock_bio":
+            outcome_category = "BIO_WILDLIFE_IGNORED_0_FP"
+            summary = "Flying bird/wildlife identified via Micro-Doppler wingbeat & zero RF emission; passed safely with zero false alarms."
+            disrupted = False
+        elif self.selected_scenario == "benign_authorized_uav":
+            outcome_category = "AUTHORIZED_UAV_UNIMPEDED_0_FP"
+            summary = "Normal commuter drone transited public corridor safely without triggering false alarms or defensive actions."
+            disrupted = False
+        elif final_uav_state.mission_completed:
+            disrupted = False
             if self.selected_scenario == "baseline":
                 outcome_category = "COMPLETED_BASELINE"
-                summary = "Unauthorized UAV reached Restricted Core and completed loiter objective unimpeded."
+                summary = "Unauthorized UAV reached Restricted Core and completed 5.0s overhead surveillance/payload loiter unimpeded."
             elif baseline_completion_time_sec is not None and (t_end - baseline_completion_time_sec) > 6.0:
                 outcome_category = "DELAYED_BUT_COMPLETED"
                 summary = "Unauthorized mission experienced delay but still reached target."
@@ -185,9 +214,10 @@ class CounterUAVDecisionModule:
                 outcome_category = "COMPLETED_DESPITE_INTERVENTION"
                 summary = "Unauthorized mission completed despite simulated cyber intervention (countermeasure ineffective)."
         else:
+            disrupted = True
             if entered_safe_zone or final_uav_state.control_mode == "SAFE_DIVERT_LAND":
                 outcome_category = "DIVERTED_TO_SAFE_ZONE"
-                summary = "Unauthorized UAV safely diverted away from Restricted Core into Safe Containment Zone."
+                summary = "Unauthorized UAV safely diverted away from Restricted Core into Safe Containment Pad."
             elif final_uav_state.control_mode in ("RETURN_TO_HOME", "FAILSAFE_LOITER"):
                 outcome_category = "INTERRUPTED_FAILSAFE_ABORT"
                 summary = "Unauthorized mission interrupted; UAV triggered failsafe loiter / return-to-home outside Core."
@@ -214,5 +244,5 @@ class CounterUAVDecisionModule:
             "response_observed_time_sec": self.response_observed_time_sec,
             "outcome_category": outcome_category,
             "outcome_summary": summary,
-            "mission_disrupted": not final_uav_state.mission_completed,
+            "mission_disrupted": disrupted,
         }

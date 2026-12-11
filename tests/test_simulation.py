@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 
 from src.config import ScenarioConfig
-from src.safety_evaluation import run_single_simulation, train_and_evaluate_ml_classifier
+from src.safety_evaluation import run_single_simulation
 from src.viewer_3d import build_interactive_3d_html
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,29 +29,32 @@ class TestAntiDroneSystem3D(unittest.TestCase):
             self.assertTrue(res["metrics"]["mission_disrupted"], f"{sc} should disrupt unauthorized mission")
             self.assertTrue(res["metrics"]["remained_safe"], f"{sc} should remain within 3D safety bounds")
 
-        # Hardened HMAC UAV should reject unauthenticated command and complete mission
         res_hmac = run_single_simulation("unauth_command_hardened", seed=42, config=self.cfg, baseline_reference_df=base_df, baseline_completion_time_sec=base_t)
         self.assertTrue(res_hmac["metrics"]["mission_completed"])
         self.assertFalse(res_hmac["metrics"]["mission_disrupted"])
         self.assertIn("REJECTED_HMAC_FAIL", set(res_hmac["trajectory_df"]["cmd_auth_event"]))
 
-    def test_3d_viewer_and_ml_classifier(self) -> None:
+    def test_altitude_slider_and_benign_bird_filtering(self) -> None:
+        high_cfg = ScenarioConfig(nominal_cruise_altitude_m=88.0)
+        res_high = run_single_simulation("baseline", seed=42, config=high_cfg)
+        self.assertGreater(float(res_high["trajectory_df"]["true_z"].max()), 84.0)
+
+        res_uav_pass = run_single_simulation("benign_authorized_uav", seed=42, config=self.cfg)
+        self.assertFalse(res_uav_pass["metrics"]["threat_ever_detected"])
+
+        res_bird = run_single_simulation("bird_flock_bio", seed=42, config=self.cfg)
+        self.assertFalse(res_bird["metrics"]["threat_ever_detected"])
+        self.assertEqual(res_bird["metrics"]["outcome_category"], "BIO_WILDLIFE_IGNORED_0_FP")
+
+    def test_3d_viewer_and_deliverable_files(self) -> None:
         html = build_interactive_3d_html(self.base_res["trajectory_df"], "baseline", self.cfg)
         self.assertIn("<canvas id=\"scene\">", html)
-        ml = train_and_evaluate_ml_classifier(seed=2026)
-        self.assertGreaterEqual(ml["accuracy"], 0.85)
-        self.assertEqual(ml["split_sizes"]["test"], 48)
 
-    def test_all_deliverable_files_exist(self) -> None:
         expected = [
             "app.py",
             "README.md",
             "requirements.txt",
-            "docs/Technical_Report.md",
-            "docs/Technical_Report_PrintReady.html",
-            "docs/Presentation_Guide_and_Slides.md",
-            "docs/Presentation_Deck.html",
-            "docs/Individual_Contribution_Statement.md",
+            "docs/Anti_Drone_CPS_Technical_Report.docx",
             "docs/diagrams/architecture_block_diagram.png",
             "docs/diagrams/flowchart_1_gps_spoofing.png",
             "docs/diagrams/flowchart_2_comm_dos.png",
@@ -61,9 +64,8 @@ class TestAntiDroneSystem3D(unittest.TestCase):
             "results/figures/fig1_3d_trajectories_comparison.png",
             "results/figures/fig2_altitude_ek_and_progress.png",
             "results/figures/fig3_event_timelines.png",
-            "results/figures/fig4_monte_carlo_comparison.png",
-            "results/figures/fig5_ml_classifier_evaluation.png",
-            "results/tables/monte_carlo_summary.csv",
+            "results/figures/fig4_thirty_run_comparison.png",
+            "results/tables/thirty_run_summary.csv",
             "results/tables/single_case_study_seed42.csv",
         ]
         for rel in expected:

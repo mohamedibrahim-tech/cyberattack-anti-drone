@@ -1,6 +1,6 @@
 time_sec,stage,event_type,details
-28.6,1. Threat Identification,ANOMALOUS_APPROACH_OBSERVED,"Inbound vector toward Restricted Core detected at dist=242.7m, V_close=11.1m/s."
-29.0,1. Threat Identification,HOSTILE_INTRUSION_CONFIRMED,Persistent unauthorized approach confirmed (confidence=0.69).
+28.6,1. Threat Identification,ANOMALOUS_APPROACH_OBSERVED,"Inbound rotorcraft vector toward Restricted Core detected at dist=242.7m, V_close=11.1m/s."
+29.0,1. Threat Identification,HOSTILE_INTRUSION_CONFIRMED,3-frame persistent unauthorized approach confirmed (confidence=0.69).
 29.0,2. Authorization & Safety Check,ENGAGEMENT_AUTHORIZED,Airspace clear of civilian corridor; altitude 57.1m safe for non-kinetic cyber effect.
 29.0,3. Countermeasure Selection,ACTIVATE_UNAUTH_COMMAND_HARDENED,Target: Cryptographic Command Verifier (HMAC-SHA256) | Intended Effect: Transmit unauthenticated DIVERT_SAFE_ZONE command against HMAC-SHA256 hardened UAV.
 29.2,4. UAV Response Measurement,COMMAND_REJECTED_BY_UAV_HMAC,Target UAV verified HMAC-SHA256 signature and rejected unauthenticated DIVERT command; UAV remains on hostile trajectory.

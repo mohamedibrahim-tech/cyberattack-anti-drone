@@ -21,10 +21,10 @@ This repository implements an offline, reproducible **3D Cyberattack-Based Anti-
 | Module | Source File | Implemented Functionality |
 | :--- | :--- | :--- |
 | **1. Target UAV Simulator (3D CPS)** | `src/uav_simulator.py` | 3D ENU kinematics & second-order dynamics $(x, y, z)$, roll/pitch/yaw estimation, complementary navigation filter, waypoint guidance, contingency state machine (`FAILSAFE_LOITER`, `RETURN_TO_HOME`, `SAFE_DIVERT_LAND`), and optional `HMAC-SHA256` command verification. |
-| **2. Monitoring Module** | `src/monitoring_module.py` | Independent 3D radar/optical reference tracking $\mathbf{p}_{\text{reference}}(k)$, real-time 3D position disagreement $e(k) = \|\mathbf{p}_{\text{reported}}(k) - \mathbf{p}_{\text{reference}}(k)\|_2$, C2 link health monitoring, and inbound threat confirmation. |
+| **2. Monitoring Module** | `src/monitoring_module.py` | Independent 3D radar/optical reference tracking $\mathbf{p}_{\text{reference}}(k)$, Micro-Doppler & RF bio-target bird filtering, real-time 3D position disagreement $e(k) = \|\mathbf{p}_{\text{reported}}(k) - \mathbf{p}_{\text{reference}}(k)\|_2$, and 3-frame inbound threat confirmation. |
 | **3. Cyberattack-Effect Simulator** | `src/cyberattack_simulator.py` | Offline synthetic injection of **4 cyberattack scenarios**: (1) **GNSS/GPS Spoofing**, (2) **Communication DoS / Jamming Effect**, (3) **Telemetry Replay Attack**, and (4) **Unauthorized-Command Injection** (tested against both Legacy Unauthenticated and `HMAC-SHA256` Hardened UAVs). |
 | **4. Counter-UAV Decision Module** | `src/decision_module.py` | 6-stage safety-gated workflow: `Threat Identification -> Authorization & 3D Safety Check -> Scenario Selection -> UAV Response Measurement -> Mission Outcome Assessment -> Event Audit Log` (plus No-Action Baseline). |
-| **5. Safety & Evaluation Module** | `src/safety_evaluation.py` | Continuous 3D geofence, altitude floor/ceiling ($[8\text{ m}, 120\text{ m}]$), speed/tilt stability, and Civilian Corridor exclusion checks; $N=30$ Monte Carlo benchmark suite; and a supervised **Random Forest Threat Classifier** (60% Train / 20% Validation / 20% Held-out Test). |
+| **5. Safety & Evaluation Module** | `src/safety_evaluation.py` | Continuous 3D geofence, altitude floor/ceiling ($[8\text{ m}, 120\text{ m}]$), speed/tilt stability, and Civilian Corridor exclusion checks; 30-run repeated tests; and false-alarm evaluation across authorized drones and flying wildlife. |
 
 ---
 
@@ -41,7 +41,7 @@ This repository implements an offline, reproducible **3D Cyberattack-Based Anti-
 │   ├── monitoring_module.py                    # Module 2: 3D Monitoring & e(k) consistency analyzer
 │   ├── cyberattack_simulator.py                # Module 3: 4 synthetic cyberattack-effect injectors
 │   ├── decision_module.py                      # Module 4: 6-stage Counter-UAV Decision & Event Logger
-│   ├── safety_evaluation.py                    # Module 5: 3D Safety checks, Monte Carlo & ML Classifier
+│   ├── safety_evaluation.py                    # Module 5: 3D Safety checks & 30-run repeated tests
 │   └── viewer_3d.py                            # Pure offline HTML5/JS Interactive 3D Airspace Engine
 ├── scripts/
 │   └── generate_all_outputs.py                 # Reproduces all CSV logs, 300-DPI 3D plots & flowcharts
@@ -54,8 +54,8 @@ This repository implements an offline, reproducible **3D Cyberattack-Based Anti-
 │   └── diagrams/                               # Architecture Block Diagram + 4 Scenario Flowcharts
 └── results/
     ├── interactive_3d_airspace.html            # Standalone double-clickable 3D interactive airspace demo
-    ├── figures/                                # 300-DPI 3D/2D comparison plots & ML Confusion Matrix
-    ├── tables/                                 # Reproducible Monte Carlo & single-run CSV/JSON tables
+    ├── figures/                                # 300-DPI 3D/2D comparison plots & timelines
+    ├── tables/                                 # Reproducible 30-run & false-alarm CSV/JSON tables
     └── logs/                                   # Step-by-step trajectory & decision audit CSV logs
 ```
 

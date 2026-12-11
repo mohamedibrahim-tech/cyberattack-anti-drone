@@ -1,0 +1,3 @@
+time_sec,stage,event_type,details
+17.6,1. Corridor Traffic Monitor,AUTHORIZED_PASSBY_VERIFIED,"Rotorcraft in public corridor (dist=359.7m, heading_cos=0.69 < 0.62) -> Non-hostile transit (0 False Alarms)."
+85.0,5. Mission Outcome Assessment,AUTHORIZED_UAV_UNIMPEDED_0_FP,Normal commuter drone transited public corridor safely without triggering false alarms or defensive actions.

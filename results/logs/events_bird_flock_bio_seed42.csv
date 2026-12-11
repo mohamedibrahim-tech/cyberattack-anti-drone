@@ -1,0 +1,3 @@
+time_sec,stage,event_type,details
+10.0,1. Radar Bio-Target Filter,BIOLOGICAL_WILDLIFE_IGNORED,"Micro-Doppler=BIO_WINGBEAT, RF_Telemetry=NONE, erratic speed ~5.8m/s -> Classified as Bird/Wildlife. Countermeasures suppressed (0 False Alarms)."
+85.0,5. Mission Outcome Assessment,BIO_WILDLIFE_IGNORED_0_FP,Flying bird/wildlife identified via Micro-Doppler wingbeat & zero RF emission; passed safely with zero false alarms.

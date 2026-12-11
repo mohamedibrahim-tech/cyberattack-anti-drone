@@ -54,8 +54,8 @@
   <h1>Cyberattack-Based Anti-Drone System:<br/>3D Simulation of Cyberattacks Against Unauthorized UAVs and Assessment of Mission Disruption</h1>
   <div style="font-size:12.5px;color:#1e293b;margin-top:12px;">
     <b>Group Members:</b><br/>
-    1. Mohamed Ibrahim Abdel-Samee (231017996) &nbsp;|&nbsp; 2. Amr Ahmed Nady (231017908) &nbsp;|&nbsp; 3. Ahmed Ayman Abdel-Aziz (231027592) &nbsp;|&nbsp; 4. Mohamed Emad Al-Deen (231027556)<br/>
-    5. Jana Amir Kamal (231007567) &nbsp;|&nbsp; 6. [Member 6 Name] ([ID 6]) &nbsp;|&nbsp; 7. [Member 7 Name] ([ID 7]) &nbsp;|&nbsp; 8. [Member 8 Name] ([ID 8])
+    1. Mohamed Ibrahim Abdel-Samee (231017996) &nbsp;|&nbsp; 2. Amr Ahmed Nady (231017908) &nbsp;|&nbsp; 3. Ahmed Ayman Abdel-Aziz (231027592)<br/>
+    4. Mohamed Emad Al-Deen (231027556) &nbsp;|&nbsp; 5. Jana Amir Kamal (231007567)
   </div>
 </div>
 
@@ -130,7 +130,7 @@ An unauthorized UAV launches at (55, 60, 0) m, climbs to 50–58 m cruise altitu
 Large values (<i>e</i>(<i>k</i>) &gt; 8.0 m) indicate navigation/telemetry inconsistency rather than proof of a specific attack. <b>Module 4 (<code>src/decision_module.py</code>)</b> enforces a six-stage workflow: <i>Threat Identification (3-frame confirmation filter &rarr; uniform 0.40 s delay = 2 steps &times; &Delta;t = 0.2 s) &rarr; Pre-Intervention 3D Safety &amp; Civilian Corridor Check &rarr; Countermeasure Selection &rarr; Response Measurement &rarr; Mission Assessment &rarr; Audit Event Log</i>.
 </p>
 
-<h2>6. Quantitative Simulated Results (Single Case Study &amp; Monte Carlo Benchmark)</h2>
+<h2>6. Quantitative Simulated Results (Single Case Study &amp; 30-Run Repeated Tests)</h2>
 <p>
 All values below are <b>simulated measurements</b>. The uniform <b>0.40 s</b> detection-to-decision delay across every scenario reflects the deterministic 3-frame persistence confirmation filter (2 steps &times; &Delta;<i>t</i> = 0.2 s between initial threat observation and confirmed defensive decision).
 </p>
@@ -173,19 +173,14 @@ All values below are <b>simulated measurements</b>. The uniform <b>0.40 s</b> de
 </div>
 
 <div class="fig-box">
-  <img src="../results/figures/fig4_monte_carlo_comparison.png" alt="Monte Carlo Metrics" />
-  <div class="fig-cap">Figure 6: Multi-Trial Monte Carlo Evaluation Across 180 Hostile Trials (30 per Scenario).</div>
+  <img src="../results/figures/fig4_thirty_run_comparison.png" alt="30-Run Repeated Tests" />
+  <div class="fig-cap">Figure 6: 30-Run Repeated Tests Evaluation Across 180 Hostile Runs (30 per Scenario).</div>
 </div>
 
-<h2>7. Supervised Machine Learning Threat Classifier Evaluation</h2>
+<h2>7. False-Alarm Verification: Normal Drones &amp; Flying Birds (Bio-Radar Filter)</h2>
 <p>
-An optional <code>RandomForestClassifier</code> was trained on 144 synthetic flights (60%), tuned on 48 validation flights (20%), and evaluated on 48 unseen test flights (20%). On the held-out test set, it achieved <b>Accuracy = 91.67%</b>, <b>Precision = 85.71%</b>, <b>Recall = 100.0%</b>, <b>F1-Score = 92.31%</b>, and <b>FPR = 16.67%</b> (<code>TP=24, TN=20, FP=4, FN=0</code>), demonstrating high recall while underscoring the value of our deterministic pre-intervention safety gate. Meanwhile, the 3-frame kinematic rule-based detector achieved 0.0% FPR and 0.0% FNR across 30 hostile and 30 benign commuter flights.
+Module 2 combines a <b>Bio-Radar Micro-Doppler &amp; RF Emission Filter</b> (distinguishing rotorcraft <code>ROTOR_BLADE_FLASH</code> + active RF from biological <code>BIO_WINGBEAT</code> + zero RF) with a 3-frame inbound kinematic rule. Across 90 labeled test flights (30 hostile UAVs, 30 normal corridor drones, and 30 flying bird flocks), the detector achieved <b>100.0% Recall (30/30 hostile caught)</b> and <b>0.0% False Positive Rate (0/30 normal drones, 0/30 flying birds)</b>.
 </p>
-
-<div class="fig-box">
-  <img src="../results/figures/fig5_ml_classifier_evaluation.png" alt="ML Classifier Confusion Matrix" />
-  <div class="fig-cap">Figure 7: Random Forest Classifier Confusion Matrix &amp; Feature Importance on Held-Out Test Data.</div>
-</div>
 
 <h2>8. Limitations, Unintended Risks, and Safety Discussion</h2>
 <p>
@@ -209,9 +204,6 @@ While calibrated GNSS spoofing, C2 DoS, replay, and legacy command diversion dis
     <tr><td>3</td><td>Ahmed Ayman Abdel-Aziz</td><td>231027592</td><td><code>src/cyberattack_simulator.py</code></td><td>Module 3: Synthetic GPS Spoofing, Comm DoS, Replay, and Unauthorized Command injectors.</td></tr>
     <tr><td>4</td><td>Mohamed Emad Al-Deen</td><td>231027556</td><td><code>src/monitoring_module.py</code></td><td>Module 2: 3D radar reference tracking p<sub>ref</sub>(k), disagreement e(k), threat confirmation.</td></tr>
     <tr><td>5</td><td>Jana Amir Kamal</td><td>231007567</td><td><code>src/decision_module.py</code></td><td>Module 4: 6-stage decision workflow, Civilian Corridor safety gate, audit event logs.</td></tr>
-    <tr><td>6</td><td>[Member 6 Name]</td><td>[ID 6]</td><td><code>src/safety_evaluation.py</code></td><td>Module 5: 3D safety checks, N=30 Monte Carlo suite, Random Forest ML classifier.</td></tr>
-    <tr><td>7</td><td>[Member 7 Name]</td><td>[ID 7]</td><td><code>app.py</code>, <code>src/viewer_3d.py</code></td><td>Offline interactive 3D Tactical Airspace Viewer and Streamlit live demo dashboard.</td></tr>
-    <tr><td>8</td><td>[Member 8 Name]</td><td>[ID 8]</td><td><code>scripts/generate_all_outputs.py</code>, <code>docs/</code></td><td>Reproducible plots, diagrams, flowcharts, Technical Report, and Presentation Deck.</td></tr>
   </tbody>
 </table>
 

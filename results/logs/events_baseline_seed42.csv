@@ -1,5 +1,5 @@
 time_sec,stage,event_type,details
-28.6,1. Threat Identification,ANOMALOUS_APPROACH_OBSERVED,"Inbound vector toward Restricted Core detected at dist=242.7m, V_close=11.1m/s."
-29.0,1. Threat Identification,HOSTILE_INTRUSION_CONFIRMED,Persistent unauthorized approach confirmed (confidence=0.69).
-29.0,2. Policy / Baseline Mode,NO_ACTION_BASELINE,Baseline mode selected: logging threat without activating countermeasure.
-54.0,5. Mission Outcome Assessment,COMPLETED_BASELINE,Unauthorized UAV reached Restricted Core and completed loiter objective unimpeded.
+28.6,1. Threat Identification,ANOMALOUS_APPROACH_OBSERVED,"Inbound rotorcraft vector toward Restricted Core detected at dist=242.7m, V_close=11.1m/s."
+29.0,1. Threat Identification,HOSTILE_INTRUSION_CONFIRMED,3-frame persistent unauthorized approach confirmed (confidence=0.69).
+29.0,2. Policy / Baseline Mode,NO_ACTION_BASELINE,Baseline / passive monitoring mode active: logging without activating countermeasure.
+54.0,5. Mission Outcome Assessment,COMPLETED_BASELINE,Unauthorized UAV reached Restricted Core and completed 5.0s overhead surveillance/payload loiter unimpeded.

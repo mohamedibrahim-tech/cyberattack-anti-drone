@@ -87,25 +87,38 @@ class CyberattackEffectSimulator:
         elapsed = max(0.0, time_sec - self.active_since_sec)
         effect["attack_active"] = True
 
+        # ======================================================================
+        # [ATTACK 1: GPS SPOOFING] Deception / Integrity — 14s smooth ramp [+265, -25, 0]m
+        # Search keywords: ATTACK_1, SPOOFING, GPS_OFFSET, RAMP
+        # ======================================================================
         if self.scenario_key == "gps_spoofing":
-            # Smooth 14-second ramp prevents abrupt attitude spikes or safety violations
             ramp = min(1.0, elapsed / 14.0)
             jitter = self.rng.normal(0.0, 0.35, size=3)
             effect["gps_offset"] = ramp * self.calibrated_spoof_vector + jitter
 
+        # ======================================================================
+        # [ATTACK 2: COMMUNICATION DoS] Disruption / Availability — 94% packet drop
+        # Search keywords: ATTACK_2, DOS, JAMMING, PACKET_LOSS
+        # ======================================================================
         elif self.scenario_key == "comm_dos":
-            # Synthetic C2 link unavailability: 94% packet drop + high latency spikes
             packet_survives = bool(self.rng.random() > 0.94)
             effect["comm_available"] = packet_survives
             effect["comm_delay_sec"] = 1.85 + float(self.rng.uniform(0.0, 0.6))
 
+        # ======================================================================
+        # [ATTACK 3: REPLAY ATTACK] Disclosure + Deception / Freshness — 25-frame loop
+        # Search keywords: ATTACK_3, REPLAY, STALE_DATA, BUFFER
+        # ======================================================================
         elif self.scenario_key == "replay_attack":
-            # Inject stale recorded position frames from prior flight segment
             if self.replay_snapshot_buffer:
                 idx = self.replay_cursor % len(self.replay_snapshot_buffer)
                 effect["replay_pos_override"] = self.replay_snapshot_buffer[idx].copy()
                 self.replay_cursor += 1
 
+        # ======================================================================
+        # [ATTACK 4: UNAUTHORIZED COMMAND] Authenticity — Unsigned DIVERT every 2.0s
+        # Search keywords: ATTACK_4, FAKE_COMMAND, UNAUTH_COMMAND, DIVERT_SAFE_ZONE
+        # ======================================================================
         elif self.scenario_key in ("unauth_command_unprotected", "unauth_command_hardened"):
             # Transmit synthetic unauthenticated command every 2.0 seconds
             if (time_sec - self.last_cmd_sent_sec) >= 2.0:

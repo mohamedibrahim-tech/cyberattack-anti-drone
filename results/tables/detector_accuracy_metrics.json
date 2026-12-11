@@ -1,0 +1,13 @@
+{
+  "n_hostile_uav_runs": 30,
+  "n_authorized_uav_runs": 30,
+  "n_biological_bird_runs": 30,
+  "true_positives": 30,
+  "false_negatives": 0,
+  "authorized_uav_false_positives": 0,
+  "biological_bird_false_positives": 0,
+  "total_false_positives": 0,
+  "total_true_negatives": 60,
+  "false_positive_rate": 0.0,
+  "false_negative_rate": 0.0
+}

@@ -1,7 +1,7 @@
 time_sec,stage,event_type,details
-28.6,1. Threat Identification,ANOMALOUS_APPROACH_OBSERVED,"Inbound vector toward Restricted Core detected at dist=242.7m, V_close=11.1m/s."
-29.0,1. Threat Identification,HOSTILE_INTRUSION_CONFIRMED,Persistent unauthorized approach confirmed (confidence=0.69).
+28.6,1. Threat Identification,ANOMALOUS_APPROACH_OBSERVED,"Inbound rotorcraft vector toward Restricted Core detected at dist=242.7m, V_close=11.1m/s."
+29.0,1. Threat Identification,HOSTILE_INTRUSION_CONFIRMED,3-frame persistent unauthorized approach confirmed (confidence=0.69).
 29.0,2. Authorization & Safety Check,ENGAGEMENT_AUTHORIZED,Airspace clear of civilian corridor; altitude 57.1m safe for non-kinetic cyber effect.
 29.0,3. Countermeasure Selection,ACTIVATE_GPS_SPOOFING,Target: GNSS Receiver & Navigation State Estimator | Intended Effect: Inject smooth synthetic GNSS bias to steer UAV safely into Safe Containment Zone.
 30.0,4. UAV Response Measurement,BEHAVIORAL_RESPONSE_CONFIRMED,"UAV mode=MISSION_TRACK, e(k)=12.0m, V_close=11.5m/s."
-85.0,5. Mission Outcome Assessment,DIVERTED_TO_SAFE_ZONE,Unauthorized UAV safely diverted away from Restricted Core into Safe Containment Zone.
+85.0,5. Mission Outcome Assessment,DIVERTED_TO_SAFE_ZONE,Unauthorized UAV safely diverted away from Restricted Core into Safe Containment Pad.
